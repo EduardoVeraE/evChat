@@ -33,6 +33,14 @@ pub struct Palette {
     pub link: Color32,
     /// Read-receipt blue.
     pub read: Color32,
+    /// Sidebar-scoped hover fill (row highlight in the chat list only).
+    pub sidebar_hover: Color32,
+    /// Sidebar-scoped active/selected fill (row highlight in the chat list only).
+    pub sidebar_active: Color32,
+    /// Sidebar-scoped text color for read rows and section headers.
+    pub sidebar_text: Color32,
+    /// Sidebar-scoped text color for unread and selected rows.
+    pub sidebar_text_active: Color32,
 }
 
 impl Palette {
@@ -60,6 +68,10 @@ impl Palette {
             bubble_out: Color32::from_rgb(0x00, 0x5c, 0x4b),
             link: Color32::from_rgb(0x53, 0xbd, 0xeb),
             read: Color32::from_rgb(0x53, 0xbd, 0xeb),
+            sidebar_hover: Color32::from_rgb(0x2a, 0x39, 0x42),
+            sidebar_active: Color32::from_rgb(0x35, 0x44, 0x4d),
+            sidebar_text: Color32::from_rgb(0xe9, 0xed, 0xef),
+            sidebar_text_active: Color32::from_rgb(0xe9, 0xed, 0xef),
         }
     }
 
@@ -87,6 +99,10 @@ impl Palette {
             bubble_out: Color32::from_rgb(0xd9, 0xfd, 0xd3),
             link: Color32::from_rgb(0x02, 0x7e, 0xb5),
             read: Color32::from_rgb(0x53, 0xbd, 0xeb),
+            sidebar_hover: Color32::from_rgb(0xe6, 0xe9, 0xec),
+            sidebar_active: Color32::from_rgb(0xd9, 0xdd, 0xe1),
+            sidebar_text: Color32::from_rgb(0x11, 0x1b, 0x21),
+            sidebar_text_active: Color32::from_rgb(0x11, 0x1b, 0x21),
         }
     }
 
@@ -96,8 +112,11 @@ impl Palette {
             window: Color32::from_rgb(0x1a, 0x1d, 0x21),
             panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
             surface: Color32::from_rgb(0x22, 0x25, 0x28),
-            surface_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
-            surface_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            // Neutral grey pair for the message pane, dialogs, and emoji
+            // picker against the #1A1D21 window (sidebar hover/active use
+            // the aubergine/blue tokens below instead).
+            surface_hover: Color32::from_rgb(0x2c, 0x2f, 0x33),
+            surface_active: Color32::from_rgb(0x3a, 0x3d, 0x42),
             outline: Color32::from_rgb(0x2c, 0x2f, 0x33),
             text: Color32::from_rgb(0xd1, 0xd2, 0xd3),
             secondary: Color32::from_rgb(0xbc, 0xab, 0xbc),
@@ -114,6 +133,10 @@ impl Palette {
             bubble_out: Color32::from_rgb(0x28, 0x2b, 0x2e),
             link: Color32::from_rgb(0x1d, 0x9b, 0xd1),
             read: Color32::from_rgb(0x1d, 0x9b, 0xd1),
+            sidebar_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
+            sidebar_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            sidebar_text: Color32::from_rgb(0xbc, 0xab, 0xbc),
+            sidebar_text_active: Color32::from_rgb(0xff, 0xff, 0xff),
         }
     }
 
@@ -123,11 +146,16 @@ impl Palette {
             window: Color32::from_rgb(0xff, 0xff, 0xff),
             panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
             surface: Color32::from_rgb(0xf8, 0xf8, 0xf8),
-            surface_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
-            surface_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            // Neutral grey pair for the message pane, dialogs, and emoji
+            // picker against the white window / #F8F8F8 surface (sidebar
+            // hover/active use the aubergine/blue tokens below instead).
+            surface_hover: Color32::from_rgb(0xef, 0xef, 0xef),
+            surface_active: Color32::from_rgb(0xe2, 0xe2, 0xe2),
             outline: Color32::from_rgb(0xe8, 0xe8, 0xe8),
             text: Color32::from_rgb(0x1d, 0x1c, 0x1d),
-            secondary: Color32::from_rgb(0xbc, 0xab, 0xbc),
+            // Neutral grey secondary text that reads on white/#F8F8F8; the
+            // sidebar lilac lives in `sidebar_text` instead.
+            secondary: Color32::from_rgb(0x61, 0x60, 0x61),
             dim: Color32::from_rgb(0x8f, 0x8a, 0x8f),
             accent: Color32::from_rgb(0x11, 0x64, 0xa3),
             accent_hover: Color32::from_rgb(0x0b, 0x4f, 0x84),
@@ -141,6 +169,10 @@ impl Palette {
             bubble_out: Color32::from_rgb(0xef, 0xef, 0xef),
             link: Color32::from_rgb(0x11, 0x64, 0xa3),
             read: Color32::from_rgb(0x11, 0x64, 0xa3),
+            sidebar_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
+            sidebar_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            sidebar_text: Color32::from_rgb(0xbc, 0xab, 0xbc),
+            sidebar_text_active: Color32::from_rgb(0xff, 0xff, 0xff),
         }
     }
 

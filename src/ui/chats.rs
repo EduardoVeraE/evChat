@@ -280,7 +280,7 @@ fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count
     );
     if ui.is_rect_visible(rect) {
         if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
+            ui.painter().rect_filled(rect, 0.0, palette.sidebar_hover);
         }
         let chevron = if open {
             Icon::ChevronDown
@@ -290,21 +290,21 @@ fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count
         let icon_rect =
             Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(11.0));
         chevron
-            .image(palette.secondary, 11.0)
+            .image(palette.sidebar_text, 11.0)
             .paint_at(ui, icon_rect);
         ui.painter().text(
             pos2(rect.left() + 32.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             label.to_uppercase(),
             theme::semibold(11.5),
-            palette.secondary,
+            palette.sidebar_text,
         );
         ui.painter().text(
             pos2(rect.right() - 14.0, rect.center().y),
             egui::Align2::RIGHT_CENTER,
             count.to_string(),
             theme::regular(11.0),
-            palette.secondary,
+            palette.sidebar_text,
         );
     }
     if response
@@ -331,14 +331,14 @@ fn slack_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     );
     if ui.is_rect_visible(rect) {
         if selected {
-            ui.painter().rect_filled(rect, 0.0, palette.surface_active);
+            ui.painter().rect_filled(rect, 0.0, palette.sidebar_active);
         } else if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
+            ui.painter().rect_filled(rect, 0.0, palette.sidebar_hover);
         }
-        let text_color = if selected {
-            palette.on_accent
+        let text_color = if selected || unread {
+            palette.sidebar_text_active
         } else {
-            palette.secondary
+            palette.sidebar_text
         };
         let is_channel = matches!(chat.kind, ChatKind::Group | ChatKind::Broadcast);
         let left = if is_channel {
