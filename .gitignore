@@ -5,7 +5,11 @@
 .claude/
 .direnv/
 
+.atl/
+.codegraph/
+
 # Beads / Dolt files (added by bd init)
+.beads/
 .dolt/
 *.db
 .beads-credential-key
