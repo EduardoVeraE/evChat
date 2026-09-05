@@ -3,7 +3,8 @@
 use egui::{Align, Frame, Layout, Margin, Rect, Sense, Vec2, pos2, vec2};
 
 use crate::app::App;
-use crate::model::{Action, Chat, Contact, Dialog, Message, Page};
+use crate::model::{Action, Chat, ChatKind, Contact, Dialog, Message, Page};
+use crate::settings::UiSkin;
 use crate::theme::{self, Icon, Palette};
 
 use super::widgets;
@@ -133,7 +134,15 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
         });
 }
 
+/// Dispatches to the sidebar renderer for the active skin.
 fn list(app: &mut App, ui: &mut egui::Ui) {
+    match app.settings.skin {
+        UiSkin::WhatsApp => list_whatsapp(app, ui),
+        UiSkin::Slack => list_slack(app, ui),
+    }
+}
+
+fn list_whatsapp(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     if !app.search.trim().is_empty() {
         results(app, ui);
@@ -194,6 +203,215 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
             ui.push_id(("chat", &chat.id), |ui| row(app, ui, chat));
         }
     });
+}
+
+/// Slack-style sidebar: Starred / Channels / Direct Messages, each a
+/// collapsible section of compact rows in one scroll area.
+fn list_slack(app: &mut App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    if !app.search.trim().is_empty() {
+        results(app, ui);
+        return;
+    }
+    let archived = app.archived_count();
+    let show_archive_row = !app.show_archived && archived > 0;
+    let groups: Vec<(&'static str, Vec<Chat>)> = app
+        .grouped_chats()
+        .into_iter()
+        .map(|(label, chats)| (label, chats.into_iter().cloned().collect()))
+        .collect();
+    let has_chats = groups.iter().any(|(_, chats)| !chats.is_empty());
+    if !has_chats && !show_archive_row {
+        let (title, body) = if app.show_archived {
+            ("Nothing archived", "Archived chats appear here.")
+        } else if app.syncing {
+            ("Loading your chats", "Receiving history from your phone.")
+        } else {
+            (
+                "No chats yet",
+                "New chats appear here. You can start one from your phone.",
+            )
+        };
+        widgets::empty_state(ui, &palette, Icon::MessageCircle, title, body);
+        return;
+    }
+    let target = app.scroll_chat_into_view.clone();
+    egui::ScrollArea::vertical()
+        .id_salt("chat-list-slack")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            if show_archive_row {
+                archive_row(app, ui, archived);
+            }
+            for (label, chats) in &groups {
+                if chats.is_empty() {
+                    continue;
+                }
+                let open = slack_section_header(ui, &palette, label, chats.len());
+                if !open {
+                    continue;
+                }
+                for chat in chats {
+                    let response = ui
+                        .push_id(("chat", &chat.id), |ui| slack_row(app, ui, chat))
+                        .inner;
+                    if target.as_deref() == Some(chat.id.as_str()) {
+                        // Section headers make rows non-uniform height, so the
+                        // simple analytic offset used by the WhatsApp list
+                        // (`row_scroll_offset`) does not apply here; ask egui
+                        // to bring this exact row into view instead.
+                        response.scroll_to_me(None);
+                        app.scroll_chat_into_view = None;
+                    }
+                }
+            }
+        });
+}
+
+/// A collapsible Slack section header (e.g. "Starred"). Returns whether the
+/// section is currently expanded. Collapse state lives in egui's own
+/// temporary memory, keyed by the section label, not in `Settings`.
+fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count: usize) -> bool {
+    let id = ui.make_persistent_id(("chat-section-open", label));
+    let mut open = ui.data_mut(|data| *data.get_temp_mut_or_insert_with(id, || true));
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(ui.available_width(), theme::ROW_HEIGHT_COMPACT),
+        Sense::click(),
+    );
+    if ui.is_rect_visible(rect) {
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
+        }
+        let chevron = if open {
+            Icon::ChevronDown
+        } else {
+            Icon::ChevronRight
+        };
+        let icon_rect =
+            Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(11.0));
+        chevron
+            .image(palette.secondary, 11.0)
+            .paint_at(ui, icon_rect);
+        ui.painter().text(
+            pos2(rect.left() + 32.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label.to_uppercase(),
+            theme::semibold(11.5),
+            palette.secondary,
+        );
+        ui.painter().text(
+            pos2(rect.right() - 14.0, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            count.to_string(),
+            theme::regular(11.0),
+            palette.secondary,
+        );
+    }
+    if response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+    {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    open
+}
+
+/// A compact Slack-style chat row: `#` glyph for channels, presence dot plus
+/// a small avatar for direct messages, single-line name, no preview text.
+/// Unread renders as a bold name plus a right-aligned count badge.
+fn slack_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
+    let palette = app.palette;
+    let title = app.chat_title(chat);
+    let selected = app.open_chat.as_deref() == Some(chat.id.as_str());
+    let unread = chat.unread > 0;
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(ui.available_width(), theme::ROW_HEIGHT_COMPACT),
+        Sense::click(),
+    );
+    if ui.is_rect_visible(rect) {
+        if selected {
+            ui.painter().rect_filled(rect, 0.0, palette.surface_active);
+        } else if response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
+        }
+        let text_color = if selected {
+            palette.on_accent
+        } else {
+            palette.secondary
+        };
+        let is_channel = matches!(chat.kind, ChatKind::Group | ChatKind::Broadcast);
+        let left = if is_channel {
+            let icon_rect = Rect::from_center_size(
+                pos2(rect.left() + 18.0, rect.center().y),
+                Vec2::splat(14.0),
+            );
+            ui.painter().text(
+                icon_rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "#",
+                theme::medium(14.0),
+                text_color,
+            );
+            rect.left() + 34.0
+        } else {
+            let avatar_size = 18.0;
+            let avatar_rect = Rect::from_center_size(
+                pos2(rect.left() + 22.0, rect.center().y),
+                Vec2::splat(avatar_size),
+            );
+            let picture = app.avatar(&chat.id);
+            widgets::paint_avatar(
+                ui,
+                &palette,
+                avatar_rect,
+                &title,
+                &chat.id,
+                picture.as_deref(),
+            );
+            let online = app.presence.get(&chat.id).is_some_and(|p| p.online);
+            if online {
+                let dot_center = pos2(avatar_rect.right() - 2.0, avatar_rect.bottom() - 2.0);
+                ui.painter().circle_filled(dot_center, 3.5, palette.accent);
+            }
+            rect.left() + 40.0
+        };
+        let right = rect.right() - 12.0;
+        let mut name_width = right - left;
+        if unread {
+            let badge_width = widgets::badge(
+                ui,
+                &palette,
+                pos2(right - 10.0, rect.center().y),
+                chat.unread,
+                false,
+            );
+            name_width -= badge_width + 6.0;
+        }
+        let name_font = if unread {
+            theme::semibold(13.0)
+        } else {
+            theme::regular(13.0)
+        };
+        let name = widgets::line(ui, &title, name_font, text_color, name_width.max(0.0), 1);
+        name.paint(
+            ui,
+            pos2(left, rect.center().y - name.size().y / 2.0),
+            text_color,
+        );
+    }
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.clicked() {
+        app.actions.push(Action::OpenChat(chat.id.clone()));
+    }
+    let menu_palette = palette;
+    egui::Popup::context_menu(&response)
+        .frame(widgets::menu_frame(&menu_palette))
+        .show(|ui| {
+            ui.set_min_width(190.0);
+            context_menu(app, ui, chat, &menu_palette);
+        });
+    response
 }
 
 /// Returns the smallest offset that fully reveals a fixed-height row.
@@ -641,11 +859,21 @@ fn context_menu(app: &mut App, ui: &mut egui::Ui, chat: &Chat, palette: &Palette
     if chat.unread > 0 && widgets::menu_item(ui, palette, Some(Icon::CheckCheck), "Mark as read") {
         app.actions.push(Action::MarkRead(chat.id.clone()));
     }
+    // Wording and icon follow the active skin; the action underneath is the
+    // same `Action::SetPinned` either way. No Star icon asset ships in
+    // `assets/icons`, so the Slack skin reuses the Pin/PinOff glyphs rather
+    // than shipping a broken icon.
+    let pin_label = match (app.settings.skin, chat.pinned) {
+        (UiSkin::Slack, false) => "Star",
+        (UiSkin::Slack, true) => "Remove from Starred",
+        (UiSkin::WhatsApp, false) => "Pin to top",
+        (UiSkin::WhatsApp, true) => "Unpin",
+    };
     if widgets::menu_item(
         ui,
         palette,
         Some(if chat.pinned { Icon::PinOff } else { Icon::Pin }),
-        if chat.pinned { "Unpin" } else { "Pin to top" },
+        pin_label,
     ) {
         app.actions
             .push(Action::SetPinned(chat.id.clone(), !chat.pinned));

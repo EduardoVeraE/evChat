@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 use crate::audio::{Player, Recorder};
 use crate::backend::{Backend, Command, Event, LinkStatus, Waker};
 use crate::model::{
-    Action, Chat, ChatId, Contact, Content, Delivery, Dialog, Gif, GifError, Media, MediaState,
-    Message, Page, PickerTab, StickerPack, Toast, ToastKind,
+    Action, Chat, ChatId, ChatKind, Contact, Content, Delivery, Dialog, Gif, GifError, Media,
+    MediaState, Message, Page, PickerTab, StickerPack, Toast, ToastKind,
 };
 use crate::paths::AppDirs;
-use crate::settings::{Settings, ThemeChoice};
+use crate::settings::{Settings, ThemeChoice, UiSkin};
 use crate::single_instance::{ControlCommand, Guard};
 use crate::theme::Palette;
 use crate::tray::{TrayCommand, TrayService};
@@ -111,7 +111,7 @@ pub struct App {
     last_settings_save: Instant,
     pub backend: Backend,
     pub palette: Palette,
-    applied_dark: Option<bool>,
+    applied_look: Option<(bool, UiSkin)>,
     zoom_applied: bool,
 
     pub link: LinkStatus,
@@ -317,10 +317,8 @@ impl App {
     }
 
     fn with_backend(dirs: AppDirs, settings: Settings, backend: Backend, waker: Waker) -> Self {
-        let palette = match settings.theme {
-            ThemeChoice::Light => Palette::light(),
-            _ => Palette::dark(),
-        };
+        let dark = !matches!(settings.theme, ThemeChoice::Light);
+        let palette = palette_for(dark, settings.skin);
         let open_chat = settings.last_chat.clone();
         Self {
             dirs,
@@ -329,7 +327,7 @@ impl App {
             last_settings_save: Instant::now(),
             backend,
             palette,
-            applied_dark: None,
+            applied_look: None,
             zoom_applied: false,
             link: LinkStatus::Starting,
             syncing: false,
@@ -547,7 +545,7 @@ impl App {
             .name("emoji-font".into())
             .spawn(crate::emoji::warm_up)
             .ok();
-        self.applied_dark = None;
+        self.applied_look = None;
         self.zoom_applied = false;
         self.window_hidden = false;
         self.hide_intent = false;
@@ -784,29 +782,59 @@ impl App {
         names.join(", ")
     }
 
-    /// Visible chats filtered by search and archive state, with pinned first.
-    pub fn visible_chats(&self) -> Vec<&Chat> {
+    /// Chats matching the current search and archive-view state, unsorted.
+    fn searched_chats(&self) -> impl Iterator<Item = &Chat> {
         let needle = self.search.trim().to_lowercase();
-        let mut chats: Vec<&Chat> = self
-            .chats
-            .iter()
-            .filter(|chat| chat.archived == self.show_archived || !needle.is_empty())
-            .filter(|chat| {
-                needle.is_empty()
+        self.chats.iter().filter(move |chat| {
+            (chat.archived == self.show_archived || !needle.is_empty())
+                && (needle.is_empty()
                     || chat.name.to_lowercase().contains(&needle)
                     || chat.phone().is_some_and(|phone| phone.contains(&needle))
                     || chat
                         .last
                         .as_ref()
-                        .is_some_and(|last| last.summary.to_lowercase().contains(&needle))
-            })
-            .collect();
+                        .is_some_and(|last| last.summary.to_lowercase().contains(&needle)))
+        })
+    }
+
+    /// Visible chats filtered by search and archive state, with pinned first.
+    pub fn visible_chats(&self) -> Vec<&Chat> {
+        let mut chats: Vec<&Chat> = self.searched_chats().collect();
         chats.sort_by(|a, b| {
             b.pinned
                 .cmp(&a.pinned)
                 .then(b.last_activity.cmp(&a.last_activity))
         });
         chats
+    }
+
+    /// Visible chats grouped into Slack-style sections: Starred (pinned,
+    /// regardless of kind), Channels (groups and broadcasts), and Direct
+    /// Messages. Each section is sorted by `last_activity` descending, and a
+    /// pinned chat appears only in Starred.
+    pub fn grouped_chats(&self) -> [(&'static str, Vec<&Chat>); 3] {
+        let mut starred: Vec<&Chat> = Vec::new();
+        let mut channels: Vec<&Chat> = Vec::new();
+        let mut direct: Vec<&Chat> = Vec::new();
+        for chat in self.searched_chats() {
+            if chat.pinned {
+                starred.push(chat);
+            } else {
+                match chat.kind {
+                    ChatKind::Group | ChatKind::Broadcast => channels.push(chat),
+                    ChatKind::Direct => direct.push(chat),
+                }
+            }
+        }
+        let by_activity_desc = |a: &&Chat, b: &&Chat| b.last_activity.cmp(&a.last_activity);
+        starred.sort_by(by_activity_desc);
+        channels.sort_by(by_activity_desc);
+        direct.sort_by(by_activity_desc);
+        [
+            ("Starred", starred),
+            ("Channels", channels),
+            ("Direct Messages", direct),
+        ]
     }
 
     /// Matching individual contacts without an existing chat, sorted by name.
@@ -1571,14 +1599,11 @@ impl App {
                 .input(|input| input.raw.system_theme)
                 .is_none_or(|theme| theme == egui::Theme::Dark),
         };
-        if self.applied_dark != Some(dark) {
-            self.palette = if dark {
-                Palette::dark()
-            } else {
-                Palette::light()
-            };
+        let look = (dark, self.settings.skin);
+        if self.applied_look != Some(look) {
+            self.palette = palette_for(dark, self.settings.skin);
             crate::theme::apply(ctx, &self.palette);
-            self.applied_dark = Some(dark);
+            self.applied_look = Some(look);
         }
         if !self.zoom_applied {
             ctx.set_zoom_factor(self.settings.zoom);
@@ -2423,6 +2448,16 @@ impl App {
     }
 }
 
+/// Resolves the palette for a dark/light mode and UI skin combination.
+fn palette_for(dark: bool, skin: UiSkin) -> Palette {
+    match (dark, skin) {
+        (true, UiSkin::WhatsApp) => Palette::dark(),
+        (false, UiSkin::WhatsApp) => Palette::light(),
+        (true, UiSkin::Slack) => Palette::slack_dark(),
+        (false, UiSkin::Slack) => Palette::slack_light(),
+    }
+}
+
 /// Detects paste from the key release. egui consumes the press and emits a
 /// `Paste` event only for text, so image paste has no key-press event.
 /// Builds WhatsApp's full and short contact names. A first name is required.
@@ -2664,6 +2699,51 @@ mod tests {
             .map(|chat| chat.name.as_str())
             .collect();
         assert_eq!(names, vec!["Ada"]);
+    }
+
+    #[test]
+    fn grouped_chats_buckets_starred_channels_and_direct() {
+        let mut app = app();
+        // Pinned group: must land in Starred only, never in Channels.
+        let mut pinned_group = Chat::new("1@g.us".into(), "Pinned Group".into());
+        pinned_group.pinned = true;
+        pinned_group.last_activity = 5;
+        // Two unpinned groups, to check last_activity desc ordering.
+        let mut group_old = Chat::new("2@g.us".into(), "Old Group".into());
+        group_old.last_activity = 10;
+        let mut group_new = Chat::new("3@g.us".into(), "New Group".into());
+        group_new.last_activity = 30;
+        // Two direct chats, to check last_activity desc ordering.
+        let mut direct_old = Chat::new("4@s.whatsapp.net".into(), "Old Direct".into());
+        direct_old.last_activity = 1;
+        let mut direct_new = Chat::new("5@s.whatsapp.net".into(), "New Direct".into());
+        direct_new.last_activity = 20;
+        // Archived chat: must be filtered out exactly as visible_chats does.
+        let mut archived = Chat::new("6@g.us".into(), "Archived Group".into());
+        archived.archived = true;
+        archived.last_activity = 100;
+        app.chats = vec![
+            pinned_group,
+            group_old,
+            group_new,
+            direct_old,
+            direct_new,
+            archived,
+        ];
+
+        let [starred, channels, direct] = app.grouped_chats();
+        assert_eq!(starred.0, "Starred");
+        assert_eq!(channels.0, "Channels");
+        assert_eq!(direct.0, "Direct Messages");
+
+        let starred_names: Vec<&str> = starred.1.iter().map(|chat| chat.name.as_str()).collect();
+        assert_eq!(starred_names, vec!["Pinned Group"]);
+
+        let channel_names: Vec<&str> = channels.1.iter().map(|chat| chat.name.as_str()).collect();
+        assert_eq!(channel_names, vec!["New Group", "Old Group"]);
+
+        let direct_names: Vec<&str> = direct.1.iter().map(|chat| chat.name.as_str()).collect();
+        assert_eq!(direct_names, vec!["New Direct", "Old Direct"]);
     }
 
     #[test]

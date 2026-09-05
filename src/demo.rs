@@ -8,7 +8,7 @@ use crate::model::{
     Chat, Contact, Content, Delivery, Dialog, LinkPreview, Media, MentionRef, Message, Page,
     Quoted, Reaction,
 };
-use crate::settings::ThemeChoice;
+use crate::settings::{ThemeChoice, UiSkin};
 
 const ME: &str = "15550001111@s.whatsapp.net";
 
@@ -814,6 +814,13 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
             "light" => {
                 app.settings.theme = ThemeChoice::Light;
             }
+            // Show the Slack sidebar skin. The sample data already has a
+            // pinned direct chat (Starred), a group (Channels), and plain
+            // direct chats (Direct Messages), so this exercises all three
+            // sections.
+            "slack" => {
+                app.settings.skin = UiSkin::Slack;
+            }
             "login" => {
                 unlink(app);
                 app.link = LinkStatus::Unlinked {
@@ -1121,6 +1128,7 @@ mod tests {
             "unlink",
             "new-contact",
             "light",
+            "slack",
             "archived",
             "offline",
             "syncing",

@@ -25,10 +25,31 @@ impl ThemeChoice {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UiSkin {
+    #[default]
+    WhatsApp,
+    Slack,
+}
+
+impl UiSkin {
+    pub const ALL: [UiSkin; 2] = [Self::WhatsApp, Self::Slack];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "WhatsApp",
+            Self::Slack => "Slack",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub theme: ThemeChoice,
+    /// Sidebar layout skin.
+    pub skin: UiSkin,
     /// egui zoom factor.
     pub zoom: f32,
     pub sidebar_width: f32,
@@ -66,6 +87,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemeChoice::Dark,
+            skin: UiSkin::default(),
             zoom: 1.0,
             sidebar_width: 320.0,
             enter_sends: true,

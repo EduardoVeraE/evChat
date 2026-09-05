@@ -73,6 +73,10 @@ See **[fastsapp.rocks](https://fastsapp.rocks)** for downloads and guides.
   link when a newer release is available. You can turn this off in Settings.
 - **Light and dark**, or follow the system. Zoom with Ctrl+plus and
   Ctrl+minus.
+- **Layout.** Pick a WhatsApp or Slack sidebar in Settings' Appearance
+  section. The Slack layout groups chats into Starred, Channels, and Direct
+  Messages. Starred reuses the WhatsApp pin, so pinning a chat there also
+  pins it on your phone.
 - **Copy text.** Select part of a message or copy across messages in
   WhatsApp's `[time, date] Name:` format. Contact names and numbers are also
   selectable.

@@ -90,6 +90,60 @@ impl Palette {
         }
     }
 
+    pub fn slack_dark() -> Self {
+        Self {
+            dark: true,
+            window: Color32::from_rgb(0x1a, 0x1d, 0x21),
+            panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
+            surface: Color32::from_rgb(0x22, 0x25, 0x28),
+            surface_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
+            surface_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            outline: Color32::from_rgb(0x2c, 0x2f, 0x33),
+            text: Color32::from_rgb(0xd1, 0xd2, 0xd3),
+            secondary: Color32::from_rgb(0xbc, 0xab, 0xbc),
+            dim: Color32::from_rgb(0x86, 0x88, 0x8a),
+            accent: Color32::from_rgb(0x1d, 0x9b, 0xd1),
+            accent_hover: Color32::from_rgb(0x4f, 0xb8, 0xe3),
+            on_accent: Color32::from_rgb(0xff, 0xff, 0xff),
+            danger: Color32::from_rgb(0xe0, 0x18, 0x99),
+            warning: Color32::from_rgb(0xec, 0xb2, 0x2e),
+            overlay: Color32::from_rgb(0x22, 0x25, 0x28),
+            shadow: Color32::from_black_alpha(140),
+            chat: Color32::from_rgb(0x1a, 0x1d, 0x21),
+            bubble_in: Color32::from_rgb(0x22, 0x25, 0x28),
+            bubble_out: Color32::from_rgb(0x28, 0x2b, 0x2e),
+            link: Color32::from_rgb(0x1d, 0x9b, 0xd1),
+            read: Color32::from_rgb(0x1d, 0x9b, 0xd1),
+        }
+    }
+
+    pub fn slack_light() -> Self {
+        Self {
+            dark: false,
+            window: Color32::from_rgb(0xff, 0xff, 0xff),
+            panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
+            surface: Color32::from_rgb(0xf8, 0xf8, 0xf8),
+            surface_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
+            surface_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            outline: Color32::from_rgb(0xe8, 0xe8, 0xe8),
+            text: Color32::from_rgb(0x1d, 0x1c, 0x1d),
+            secondary: Color32::from_rgb(0xbc, 0xab, 0xbc),
+            dim: Color32::from_rgb(0x8f, 0x8a, 0x8f),
+            accent: Color32::from_rgb(0x11, 0x64, 0xa3),
+            accent_hover: Color32::from_rgb(0x0b, 0x4f, 0x84),
+            on_accent: Color32::from_rgb(0xff, 0xff, 0xff),
+            danger: Color32::from_rgb(0xe0, 0x18, 0x99),
+            warning: Color32::from_rgb(0xa0, 0x6b, 0x00),
+            overlay: Color32::from_rgb(0xff, 0xff, 0xff),
+            shadow: Color32::from_black_alpha(50),
+            chat: Color32::from_rgb(0xf8, 0xf8, 0xf8),
+            bubble_in: Color32::from_rgb(0xff, 0xff, 0xff),
+            bubble_out: Color32::from_rgb(0xef, 0xef, 0xef),
+            link: Color32::from_rgb(0x11, 0x64, 0xa3),
+            read: Color32::from_rgb(0x11, 0x64, 0xa3),
+        }
+    }
+
     /// Group-sender color derived from the avatar hue.
     pub fn sender(&self, hue: f32) -> Color32 {
         if self.dark {
@@ -136,6 +190,8 @@ fn hsl(hue: f32, saturation: f32, lightness: f32) -> Color32 {
 pub const RADIUS: u8 = 8;
 pub const RADIUS_SMALL: u8 = 4;
 pub const ROW_HEIGHT: f32 = 68.0;
+/// Compact chat-row height used by the Slack sidebar skin.
+pub const ROW_HEIGHT_COMPACT: f32 = 28.0;
 pub const TOP_BAR_HEIGHT: f32 = 60.0;
 
 const INTER_MEDIUM: &str = "inter-medium";

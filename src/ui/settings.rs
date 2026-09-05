@@ -4,7 +4,7 @@ use egui::{CornerRadius, Frame, Margin};
 
 use crate::app::App;
 use crate::model::{Action, Dialog, Page};
-use crate::settings::ThemeChoice;
+use crate::settings::{ThemeChoice, UiSkin};
 use crate::theme::{self, Icon};
 
 use super::widgets;
@@ -44,6 +44,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                                 && !active
                             {
                                 app.settings.theme = *choice;
+                                app.actions.push(Action::SettingsChanged);
+                            }
+                        }
+                    });
+                    widgets::setting_row(ui, &palette, "Layout", "", |ui| {
+                        for choice in UiSkin::ALL.iter().rev() {
+                            let active = app.settings.skin == *choice;
+                            if theme::soft_button(ui, &palette, None, choice.label(), active).clicked()
+                                && !active
+                            {
+                                app.settings.skin = *choice;
                                 app.actions.push(Action::SettingsChanged);
                             }
                         }
