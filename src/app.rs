@@ -2747,6 +2747,34 @@ mod tests {
     }
 
     #[test]
+    fn grouped_chats_honors_search() {
+        let mut app = app();
+        let mut group = Chat::new("1@g.us".into(), "Rocket Squad".into());
+        group.last_activity = 10;
+        let mut direct = Chat::new("2@s.whatsapp.net".into(), "Ada Lovelace".into());
+        direct.last_activity = 5;
+        app.chats = vec![group, direct];
+
+        // A search matching neither chat drops both sections' entries,
+        // proving `grouped_chats` runs its buckets through the shared
+        // `searched_chats()` predicate rather than the raw chat list.
+        app.search = "zzz-no-match".into();
+        let [starred, channels, direct_section] = app.grouped_chats();
+        assert!(starred.1.is_empty());
+        assert!(channels.1.is_empty());
+        assert!(direct_section.1.is_empty());
+
+        // A search matching only the group still lands it in Channels, and
+        // the non-matching direct chat stays excluded.
+        app.search = "rocket".into();
+        let [starred, channels, direct_section] = app.grouped_chats();
+        assert!(starred.1.is_empty());
+        let channel_names: Vec<&str> = channels.1.iter().map(|chat| chat.name.as_str()).collect();
+        assert_eq!(channel_names, vec!["Rocket Squad"]);
+        assert!(direct_section.1.is_empty());
+    }
+
+    #[test]
     fn opening_a_chat_keeps_drafts_apart() {
         let mut app = app();
         app.chats

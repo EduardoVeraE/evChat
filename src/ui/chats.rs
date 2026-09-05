@@ -254,6 +254,20 @@ fn list_slack(app: &mut App, ui: &mut egui::Ui) {
                     continue;
                 }
                 let label = section_label(*section);
+                // Alt-navigation must be able to reveal a chat even if its
+                // section is currently collapsed: a collapsed section skips
+                // rendering its rows entirely, so `scroll_chat_into_view`
+                // would never find its target row and never get cleared,
+                // leaving the flag stuck and retried every frame. Force the
+                // section open before reading its collapse state whenever it
+                // holds the requested chat, so the row below always renders
+                // and can consume the flag.
+                if let Some(target_id) = target.as_deref()
+                    && chats.iter().any(|chat| chat.id == target_id)
+                {
+                    let id = slack_section_open_id(label);
+                    ui.data_mut(|data| data.insert_temp(id, true));
+                }
                 let open = slack_section_header(ui, &palette, label, chats.len());
                 if !open {
                     continue;
@@ -311,16 +325,31 @@ fn slack_row_snapshot(chat: &Chat) -> Chat {
     }
 }
 
+/// Id of the persisted open/closed flag for a Slack section header.
+fn slack_section_open_id(label: &str) -> egui::Id {
+    egui::Id::new(("chat-section-open", label))
+}
+
+/// Id of the interactive hit-region for a Slack section header.
+fn slack_section_header_id(label: &str) -> egui::Id {
+    egui::Id::new(("chat-section-header", label))
+}
+
 /// A collapsible Slack section header (e.g. "Starred"). Returns whether the
 /// section is currently expanded. Collapse state lives in egui's own
 /// temporary memory, keyed by the section label, not in `Settings`.
 fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count: usize) -> bool {
-    let id = ui.make_persistent_id(("chat-section-open", label));
+    // These ids are global (not derived from `ui.id()`): section labels are
+    // fixed, unique constants for the lifetime of the sidebar, so there is
+    // no collision risk, and a stable, ui-position-independent id lets
+    // headless tests (and `list_slack`'s alt-navigation fix below) address
+    // this exact header/state from outside the surrounding scroll area.
+    let id = slack_section_open_id(label);
     let mut open = ui.data_mut(|data| *data.get_temp_mut_or_insert_with(id, || true));
-    let (rect, response) = ui.allocate_exact_size(
-        vec2(ui.available_width(), theme::ROW_HEIGHT_COMPACT),
-        Sense::click(),
-    );
+    let rect = ui
+        .allocate_space(vec2(ui.available_width(), theme::ROW_HEIGHT_COMPACT))
+        .1;
+    let response = ui.interact(rect, slack_section_header_id(label), Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, palette.sidebar_hover);
@@ -1021,5 +1050,120 @@ mod tests {
         );
         assert!(app.scroll_chat_into_view.is_none(), "reveal was consumed");
         assert!(offset > 0.0, "the list moved down to reveal the last row");
+    }
+
+    #[test]
+    fn alt_navigation_in_slack_skin_expands_a_collapsed_section() {
+        let root = std::env::temp_dir().join(format!(
+            "fastsapp-chat-list-slack-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let settings = Settings {
+            skin: UiSkin::Slack,
+            ..Settings::default()
+        };
+        let (mut app, _events) = App::headless(AppDirs::under(&root), settings);
+        let mut first = String::new();
+        let mut last = String::new();
+        for index in 0..6 {
+            let id = format!("49170000{index:04}@s.whatsapp.net");
+            let mut chat = Chat::new(id.clone(), format!("Chat {index:02}"));
+            chat.last_activity = 100 - i64::from(index);
+            if index == 0 {
+                first.clone_from(&id);
+            }
+            last.clone_from(&id);
+            app.chats.push(chat);
+        }
+        app.open_chat = Some(first);
+
+        // These are all plain direct chats (no pins, no groups), so
+        // `grouped_chats` puts every one of them in the single "Direct
+        // Messages" section, and its header is the first thing rendered.
+        let screen_rect = Rect::from_min_size(egui::Pos2::ZERO, vec2(360.0, 480.0));
+        let ctx = egui::Context::default();
+        app.attach(&ctx);
+
+        // Frame 1: render once to learn the header's on-screen rect.
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen_rect),
+                ..Default::default()
+            },
+            |ui| list(&mut app, ui),
+        );
+        output.textures_delta.clear();
+        let header_rect = ctx
+            .read_response(slack_section_header_id("Direct Messages"))
+            .expect("the Direct Messages header rendered")
+            .rect;
+        let header_pos = header_rect.center();
+
+        // Frame 2: click the header to collapse the only section.
+        let header_click = |pressed| egui::Event::PointerButton {
+            pos: header_pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen_rect),
+                events: vec![
+                    egui::Event::PointerMoved(header_pos),
+                    header_click(true),
+                    header_click(false),
+                ],
+                ..Default::default()
+            },
+            |ui| list(&mut app, ui),
+        );
+        output.textures_delta.clear();
+        assert!(
+            !ctx.data(|data| {
+                data.get_temp::<bool>(slack_section_open_id("Direct Messages"))
+                    .expect("section state exists after rendering")
+            }),
+            "the click collapsed the Direct Messages section"
+        );
+
+        // Frame 3: Alt+Up must still find and reveal the destination chat,
+        // even though its section is collapsed, and must expand that
+        // section rather than leaving `scroll_chat_into_view` stuck.
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen_rect),
+                events: vec![egui::Event::Key {
+                    key: egui::Key::ArrowUp,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::ALT,
+                }],
+                ..Default::default()
+            },
+            |ui| {
+                super::super::keys::handle(&mut app, ui.ctx());
+                list(&mut app, ui);
+            },
+        );
+        output.textures_delta.clear();
+
+        assert!(
+            app.actions.contains(&Action::OpenChat(last)),
+            "Alt+Up wraps to the last visible chat"
+        );
+        assert!(
+            app.scroll_chat_into_view.is_none(),
+            "reveal was consumed even though the target's section was collapsed"
+        );
+        assert!(
+            ctx.data(|data| {
+                data.get_temp::<bool>(slack_section_open_id("Direct Messages"))
+                    .expect("section state exists after rendering")
+            }),
+            "the section holding the target chat was expanded to reveal it"
+        );
     }
 }
