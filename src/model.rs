@@ -30,6 +30,15 @@ impl ChatKind {
     }
 }
 
+/// A bucket in the chat list sidebar. Purely structural — presentation
+/// (labels, ordering of glyphs, localization) lives in the UI layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatSection {
+    Starred,
+    Channels,
+    Direct,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chat {
     pub id: ChatId,

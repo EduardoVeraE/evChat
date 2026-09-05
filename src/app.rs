@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use crate::audio::{Player, Recorder};
 use crate::backend::{Backend, Command, Event, LinkStatus, Waker};
 use crate::model::{
-    Action, Chat, ChatId, ChatKind, Contact, Content, Delivery, Dialog, Gif, GifError, Media,
-    MediaState, Message, Page, PickerTab, StickerPack, Toast, ToastKind,
+    Action, Chat, ChatId, ChatKind, ChatSection, Contact, Content, Delivery, Dialog, Gif, GifError,
+    Media, MediaState, Message, Page, PickerTab, StickerPack, Toast, ToastKind,
 };
 use crate::paths::AppDirs;
 use crate::settings::{Settings, ThemeChoice, UiSkin};
@@ -812,7 +812,7 @@ impl App {
     /// regardless of kind), Channels (groups and broadcasts), and Direct
     /// Messages. Each section is sorted by `last_activity` descending, and a
     /// pinned chat appears only in Starred.
-    pub fn grouped_chats(&self) -> [(&'static str, Vec<&Chat>); 3] {
+    pub fn grouped_chats(&self) -> [(ChatSection, Vec<&Chat>); 3] {
         let mut starred: Vec<&Chat> = Vec::new();
         let mut channels: Vec<&Chat> = Vec::new();
         let mut direct: Vec<&Chat> = Vec::new();
@@ -831,9 +831,9 @@ impl App {
         channels.sort_by(by_activity_desc);
         direct.sort_by(by_activity_desc);
         [
-            ("Starred", starred),
-            ("Channels", channels),
-            ("Direct Messages", direct),
+            (ChatSection::Starred, starred),
+            (ChatSection::Channels, channels),
+            (ChatSection::Direct, direct),
         ]
     }
 
@@ -2732,9 +2732,9 @@ mod tests {
         ];
 
         let [starred, channels, direct] = app.grouped_chats();
-        assert_eq!(starred.0, "Starred");
-        assert_eq!(channels.0, "Channels");
-        assert_eq!(direct.0, "Direct Messages");
+        assert_eq!(starred.0, ChatSection::Starred);
+        assert_eq!(channels.0, ChatSection::Channels);
+        assert_eq!(direct.0, ChatSection::Direct);
 
         let starred_names: Vec<&str> = starred.1.iter().map(|chat| chat.name.as_str()).collect();
         assert_eq!(starred_names, vec!["Pinned Group"]);

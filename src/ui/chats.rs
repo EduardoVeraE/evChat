@@ -3,7 +3,7 @@
 use egui::{Align, Frame, Layout, Margin, Rect, Sense, Vec2, pos2, vec2};
 
 use crate::app::App;
-use crate::model::{Action, Chat, ChatKind, Contact, Dialog, Message, Page};
+use crate::model::{Action, Chat, ChatKind, ChatSection, Contact, Dialog, Message, Page};
 use crate::settings::UiSkin;
 use crate::theme::{self, Icon, Palette};
 
@@ -215,10 +215,16 @@ fn list_slack(app: &mut App, ui: &mut egui::Ui) {
     }
     let archived = app.archived_count();
     let show_archive_row = !app.show_archived && archived > 0;
-    let groups: Vec<(&'static str, Vec<Chat>)> = app
+    // `slack_row`/`context_menu` never read `last` or `participants`, so
+    // build a cheap per-row snapshot instead of a full deep clone: it skips
+    // the whole `LastMessage` and the group member-id list, which is where
+    // the real cost of cloning every visible `Chat` on each repaint came
+    // from. This still ends the immutable borrow of `app` before the rows
+    // take it mutably, without allocating anything unbounded.
+    let groups: Vec<(ChatSection, Vec<Chat>)> = app
         .grouped_chats()
         .into_iter()
-        .map(|(label, chats)| (label, chats.into_iter().cloned().collect()))
+        .map(|(section, chats)| (section, chats.into_iter().map(slack_row_snapshot).collect()))
         .collect();
     let has_chats = groups.iter().any(|(_, chats)| !chats.is_empty());
     if !has_chats && !show_archive_row {
@@ -243,10 +249,11 @@ fn list_slack(app: &mut App, ui: &mut egui::Ui) {
             if show_archive_row {
                 archive_row(app, ui, archived);
             }
-            for (label, chats) in &groups {
+            for (section, chats) in &groups {
                 if chats.is_empty() {
                     continue;
                 }
+                let label = section_label(*section);
                 let open = slack_section_header(ui, &palette, label, chats.len());
                 if !open {
                     continue;
@@ -266,6 +273,42 @@ fn list_slack(app: &mut App, ui: &mut egui::Ui) {
                 }
             }
         });
+}
+
+/// User-facing label for a chat-list section. This presentation copy lives
+/// in the UI layer, not in `App::grouped_chats`, so the state layer stays
+/// free of strings that would need localizing.
+fn section_label(section: ChatSection) -> &'static str {
+    match section {
+        ChatSection::Starred => "Starred",
+        ChatSection::Channels => "Channels",
+        ChatSection::Direct => "Direct Messages",
+    }
+}
+
+/// Builds the small, cheap-to-clone `Chat` used to render one Slack row.
+/// `slack_row` and `context_menu` never read `last` or `participants`, so
+/// those two fields — the ones that actually cost something to clone, since
+/// one is a whole `LastMessage` and the other can hold every member id of a
+/// large group — are left at their empty defaults instead of copied.
+///
+/// The compiler cannot enforce that: if either function ever starts reading
+/// `last` or `participants`, it will silently see an empty value rather than
+/// fail to build, so copy the field here at the same time.
+fn slack_row_snapshot(chat: &Chat) -> Chat {
+    Chat {
+        id: chat.id.clone(),
+        name: chat.name.clone(),
+        kind: chat.kind,
+        last_activity: chat.last_activity,
+        unread: chat.unread,
+        archived: chat.archived,
+        pinned: chat.pinned,
+        muted_until: chat.muted_until,
+        last: None,
+        participants: Vec::new(),
+        read_only: chat.read_only,
+    }
 }
 
 /// A collapsible Slack section header (e.g. "Starred"). Returns whether the
