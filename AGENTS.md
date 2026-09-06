@@ -1,6 +1,6 @@
-# FastsApp agent guide
+# evChat agent guide
 
-FastsApp is a small native WhatsApp client: Rust, egui, and the
+evChat is a small native WhatsApp client: Rust, egui, and the
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) library for the
 protocol. These notes are for coding agents and new contributors.
 
@@ -47,7 +47,7 @@ protocol. These notes are for coding agents and new contributors.
   decodes the H.264 WhatsApp uses, samples converted from AVCC to Annex
   B); `ffmpeg` is only a fallback for other codecs. `openh264` compiles
   its C++ from source with the C++ compiler of the host; `nasm` is
-  optional and only adds the SIMD paths (the AUR recipes leave it out,
+  optional and only adds the SIMD paths (release builds leave it out,
   the build works without it). Frames become textures on the interface
   thread and are dropped when unseen.
 - Message bodies paint through `markup::paint_selectable` and single lines
@@ -180,18 +180,11 @@ A release is not finished when the tag is pushed. Do these in order:
    and `Fixed`, credit contributors and reporters where it helps, and end
    with a full-changelog link comparing the previous tag. Write about what
    changed for the user, not the commit history.
-4. After the release files exist, update both `fastsapp_version` in
+4. After the release files exist, update both `evchat_version` in
    `docs/_config.yml` and the version menu in `docs/_data/versions.yml`.
    The menu lists only the current version, which points to `/download/`,
    and the Changelog link; do not add older versions to it. Never point the
    download page at files that do not exist yet.
-5. Update the AUR packages in the maintainer's `~/Code/aur/` clones:
-   `fastsapp-bin` gets the new `pkgver`, `pkgrel=1`, and both Linux checksums
-   from `checksums.txt`; `fastsapp` gets the new `pkgver`, `pkgrel=1`, and
-   the source tarball checksum from `makepkg -g`. For each package, run
-   `makepkg --printsrcinfo > .SRCINFO` and `makepkg -f`, then commit and
-   push. Only update `fastsapp-git` when the build recipe or dependencies
-   change.
 
 ## Definition of done
 

@@ -1,17 +1,17 @@
-# FastsApp
+# evChat
 
-**WhatsApp, native and fast.** FastsApp is a WhatsApp client written in Rust
+**WhatsApp, native and fast.** evChat is a WhatsApp client written in Rust
 with [egui](https://github.com/emilk/egui). It uses
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) for the WhatsApp Web
 protocol. It links to your phone as a companion device, starts in well under a
 second, and has no browser engine.
 
-FastsApp is a sibling of [Fastpotify](https://github.com/crmne/fastpotify),
-with the same native UI for a different service.
+evChat is a fork of [FastsApp](https://github.com/crmne/fastsapp) by Carmine
+Paolino.
 
-![FastsApp showing a chat with a photo, a document, a voice message, a quoted reply, and a link](docs/screenshot.png)
+![evChat showing a chat with a photo, a document, a voice message, a quoted reply, and a link](docs/screenshot.png)
 
-See **[fastsapp.rocks](https://fastsapp.rocks)** for downloads and guides.
+See **[eduardoverae.github.io/evChat](https://eduardoverae.github.io/evChat)** for downloads and guides.
 
 ![A group chat with sender names and pictures, a photo with reactions, a reply with a mention, and a poll](docs/screenshot-group.png)
 
@@ -44,10 +44,10 @@ See **[fastsapp.rocks](https://fastsapp.rocks)** for downloads and guides.
   an emoji without leaving the composer, or `@` in a group to mention a member.
   Reply, react, edit, forward, delete, and check when a message was sent,
   delivered, or read.
-- **View attachments.** FastsApp downloads files up to 64 MB automatically or
+- **View attachments.** evChat downloads files up to 64 MB automatically or
   on click. Photos, stickers, GIFs, voice messages, audio, locations, contacts,
   polls, and link previews appear in the chat. Videos and documents open in
-  their default desktop apps. If an attachment has expired, FastsApp asks your
+  their default desktop apps. If an attachment has expired, evChat asks your
   phone to upload it again.
 - **Emoji, GIF, and sticker picker.** Search emoji and GIFs, use recent emoji
   and stickers, and save stickers with a right-click. Emoji autocomplete and
@@ -63,13 +63,13 @@ See **[fastsapp.rocks](https://fastsapp.rocks)** for downloads and guides.
   groups are read-only for non-admins.
 - **Presence.** See online, last-seen, and typing status, and send your typing
   status.
-- **Runs in the background.** Closing the window keeps FastsApp linked in the
+- **Runs in the background.** Closing the window keeps evChat linked in the
   system tray. Reopen it from the tray or by launching it again. Quit from the
   tray or with `Ctrl+Q`, or disable this behavior in Settings.
 - **Desktop notifications.** Get notifications with the chat picture when you
   are away from the open chat. Muted chats do not notify you. On Linux,
   clicking a notification opens the chat.
-- **Update notices.** FastsApp checks GitHub once a day and shows a download
+- **Update notices.** evChat checks GitHub once a day and shows a download
   link when a newer release is available. You can turn this off in Settings.
 - **Light and dark**, or follow the system. Zoom with Ctrl+plus and
   Ctrl+minus.
@@ -95,29 +95,21 @@ See **[fastsapp.rocks](https://fastsapp.rocks)** for downloads and guides.
 
 ## Installing
 
-On Arch Linux, FastsApp is in the AUR:
-
-```sh
-yay -S fastsapp-bin      # the released build, ready made
-yay -S fastsapp          # the release, built from source
-yay -S fastsapp-git      # built from the latest commit
-```
-
 Builds for every release are on the
-[releases page](https://github.com/crmne/fastsapp/releases):
+[releases page](https://github.com/EduardoVeraE/evChat/releases):
 
 | Platform | File |
 | --- | --- |
-| Linux x86_64 and arm64 | `fastsapp-vX.Y.Z-<target>.tar.gz`, with the desktop file and icon in `packaging/` |
-| Windows x64 and arm64 | `fastsapp-vX.Y.Z-<target>-setup.exe` (no administrator rights needed), or the `.zip` |
-| macOS, universal | `fastsapp-vX.Y.Z-macos-universal.dmg` |
+| Linux x86_64 and arm64 | `evchat-vX.Y.Z-<target>.tar.gz`, with the desktop file and icon in `packaging/` |
+| Windows x64 and arm64 | `evchat-vX.Y.Z-<target>-setup.exe` (no administrator rights needed), or the `.zip` |
+| macOS, universal | `evchat-vX.Y.Z-macos-universal.dmg` |
 
 Unsigned macOS releases are not notarized. If macOS blocks the app, allow it
 under **System Settings**, **Privacy & Security**.
 
 ### From source
 
-FastsApp needs Rust. `rust-toolchain.toml` pins the exact version. On Linux,
+evChat needs Rust. `rust-toolchain.toml` pins the exact version. On Linux,
 it also needs GUI development packages:
 
 ```sh
@@ -131,7 +123,7 @@ Then:
 
 ```sh
 cargo install --path .
-fastsapp
+evchat
 ```
 
 The desktop file and icon are in `packaging/`.
@@ -160,15 +152,15 @@ to your phone and linked devices.
 
 | What | Linux | Notes |
 | --- | --- | --- |
-| Settings | `~/.config/fastsapp/settings.json` | JSON, safe to edit |
-| Device keys | `~/.local/state/fastsapp/session.db` | Owned by whatsapp-rust; deleting it unlinks |
-| Messages | `~/.local/state/fastsapp/archive.db` | SQLite; raw messages contain the keys needed to download attachments |
-| Attachments, avatars | `~/.cache/fastsapp/` | Safe to delete |
-| Saved stickers and packs | `~/.local/state/fastsapp/stickers/` | Plain WebP files; each pack is a folder |
-| Log of the last run | `~/.local/state/fastsapp/fastsapp.log` | `--verbose` for more |
+| Settings | `~/.config/evchat/settings.json` | JSON, safe to edit |
+| Device keys | `~/.local/state/evchat/session.db` | Owned by whatsapp-rust; deleting it unlinks |
+| Messages | `~/.local/state/evchat/archive.db` | SQLite; raw messages contain the keys needed to download attachments |
+| Attachments, avatars | `~/.cache/evchat/` | Safe to delete |
+| Saved stickers and packs | `~/.local/state/evchat/stickers/` | Plain WebP files; each pack is a folder |
+| Log of the last run | `~/.local/state/evchat/evchat.log` | `--verbose` for more |
 
 macOS and Windows use the standard platform directories selected by the
-`directories` crate. On first start, FastsApp moves data from its old
+`directories` crate. On first start, evChat moves data from its old
 `fastwhatsapp` paths so the device remains linked.
 
 ## Developing
@@ -192,14 +184,13 @@ FASTSAPP_GIPHY_KEY=your-key cargo build --release
 
 ## Disclaimer
 
-FastsApp is an unofficial client and is not affiliated with WhatsApp or
+evChat is an unofficial client and is not affiliated with WhatsApp or
 Meta. Using an unofficial client may be against WhatsApp's terms of service
 and could get an account suspended. Use it at your own risk.
 
 ## License
 
-GPL-3.0. evChat is a fork of [FastsApp](https://github.com/crmne/fastsapp),
-which is MIT-licensed; that notice is kept in `LICENSE.MIT` and still covers
-the inherited code. See `NOTICE` for the details. Inter and Noto Color Emoji
-are under the SIL Open Font License; the icons are from
-[Lucide](https://lucide.dev) (ISC).
+GPL-3.0. The inherited [FastsApp](https://github.com/crmne/fastsapp) code is
+MIT-licensed; that notice is kept in `LICENSE.MIT` and still covers it. See
+`NOTICE` for the details. Inter and Noto Color Emoji are under the SIL Open
+Font License; the icons are from [Lucide](https://lucide.dev) (ISC).

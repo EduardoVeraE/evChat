@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install FastsApp, link your phone, and load chat history.
+description: Install evChat, link your phone, and load chat history.
 nav_order: 2
 ---
 
@@ -12,8 +12,8 @@ macOS, and Windows.
 Or build from source with a recent stable [Rust](https://rustup.rs):
 
 ```sh
-git clone https://github.com/crmne/fastsapp
-cd fastsapp
+git clone https://github.com/EduardoVeraE/evChat
+cd evchat
 cargo install --path .
 ```
 
@@ -30,11 +30,11 @@ On Debian or Ubuntu:
 sudo apt install build-essential cmake libasound2-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev
 ```
 
-A desktop entry ships in `packaging/applications/fastsapp.desktop`.
+A desktop entry ships in `packaging/applications/evchat.desktop`.
 
 ## Link with your phone
 
-FastsApp links as a companion device, like WhatsApp Web. Start it and either:
+evChat links as a companion device, like WhatsApp Web. Start it and either:
 
 - scan the QR code with your phone (WhatsApp, **Settings**, **Linked
   devices**, **Link a device**), or
@@ -42,14 +42,14 @@ FastsApp links as a companion device, like WhatsApp Web. Start it and either:
   phone.
 
 The link survives restarts. Your phone does not need to stay on the same
-network or be online to read messages already stored in FastsApp.
+network or be online to read messages already stored in evChat.
 
 ## Message history
 
 After linking, the phone sends recent history. The chat list appears within
-seconds, and messages can take a few minutes to finish loading. FastsApp stores
+seconds, and messages can take a few minutes to finish loading. evChat stores
 new messages in its own archive. When you scroll past the stored history,
-FastsApp asks your phone for older messages. The phone must be online.
+evChat asks your phone for older messages. The phone must be online.
 
 ## Try it in your own chat
 
