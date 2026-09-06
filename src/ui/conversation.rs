@@ -1110,6 +1110,8 @@ struct View<'a> {
     /// Show avatars for all incoming messages, not only groups.
     pictures: bool,
     anchor: Option<&'a str>,
+    /// First unread message, if the chat was opened with unread ones.
+    unread_from: Option<&'a str>,
     /// Resolves a name with the message's stored name as fallback.
     names_or: &'a dyn Fn(&str, Option<&str>) -> String,
     /// Resolves mention names without replacing our name with "You".
@@ -1153,6 +1155,11 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
         } else {
             app.scroll_anchor.as_deref()
         },
+        unread_from: app
+            .unread_marker
+            .as_ref()
+            .filter(|marker| marker.chat == chat.id)
+            .and_then(|marker| marker.message.as_deref()),
         names_or: &names_or,
         mention_names: &mention_names,
         avatars: &avatars,
@@ -1219,6 +1226,19 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
                             });
                             ui.add_space(4.0);
                         }
+                        if view.unread_from == Some(message.id.as_str()) {
+                            ui.add_space(6.0);
+                            let divider =
+                                widgets::unread_divider(ui, &palette, "New messages");
+                            ui.add_space(2.0);
+                            // Anchor on the divider, not on the message below
+                            // it: the point of opening here is to see the
+                            // line that says where reading stopped.
+                            if view.anchor == Some(message.id.as_str()) {
+                                divider.scroll_to_me(Some(Align::TOP));
+                                anchored = true;
+                            }
+                        }
                         let show_sender = (chat.is_group() || app_pictures)
                             && !message.from_me
                             && (new_day
@@ -1227,6 +1247,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
                                 }));
                         if let Some(response) =
                             bubble(ui, &view, message, show_sender, &mut actions)
+                            && !anchored
                             && view.anchor == Some(message.id.as_str())
                         {
                             response.scroll_to_me(Some(Align::Center));

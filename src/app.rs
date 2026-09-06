@@ -232,6 +232,8 @@ pub struct App {
     pub at_bottom: bool,
     /// Message id to scroll into view.
     pub scroll_anchor: Option<String>,
+    /// Where the unread run starts in the conversation now open.
+    pub unread_marker: Option<UnreadMarker>,
     pub focus_composer: bool,
     pub focus_search: bool,
     pub quit_requested: bool,
@@ -276,6 +278,21 @@ impl Pending {
             .first()
             .is_some_and(|mime| mime.type_() == "image")
     }
+}
+
+/// Where the unread run started when a chat was opened.
+///
+/// `Chat::unread` is a count, not a mark, and opening a chat clears it right
+/// away, so the boundary has to be captured before that happens. It outlives
+/// the clear: the divider stays visible while the chat is open, the way it
+/// does in Slack, rather than vanishing the instant the messages are read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadMarker {
+    pub chat: ChatId,
+    /// Unread count at the moment the chat was opened.
+    count: u32,
+    /// The first unread message, once enough history is loaded to name it.
+    pub message: Option<String>,
 }
 
 /// Process-level app services.
@@ -406,6 +423,7 @@ impl App {
             scroll_to_bottom: true,
             at_bottom: true,
             scroll_anchor: None,
+            unread_marker: None,
             focus_composer: false,
             focus_search: false,
             quit_requested: false,
@@ -988,9 +1006,18 @@ impl App {
                     // Request phone history when sync created a chat without messages.
                     let bare = !older && complete && conversation.messages.is_empty();
                     if self.open_chat.as_deref() == Some(chat.as_str()) {
-                        if !older && (self.at_bottom || was_empty) {
+                        // Hold the view while it is still travelling to the
+                        // unread boundary; once `scroll_anchor` is consumed,
+                        // new messages stick to the bottom as usual.
+                        let seeking_unread = self.scroll_anchor.is_some()
+                            && self
+                                .unread_marker
+                                .as_ref()
+                                .is_some_and(|marker| marker.chat == chat);
+                        if !older && !seeking_unread && (self.at_bottom || was_empty) {
                             self.scroll_to_bottom = true;
                         }
+                        self.resolve_unread_marker(&chat);
                         if bare {
                             self.fetch_older(&chat);
                         }
@@ -1293,6 +1320,41 @@ impl App {
         self.backend.send(Command::FetchOlder(chat.to_owned()));
     }
 
+    /// Names the first unread message once the conversation is loaded, and
+    /// anchors the view to it.
+    ///
+    /// The boundary is derived rather than stored: the unread run is the last
+    /// `count` incoming messages, so the divider belongs above the earliest
+    /// of them. When fewer than `count` incoming messages are loaded, every
+    /// one on screen is unread and the oldest loaded is the best available
+    /// boundary — the alternative is fetching history until the true
+    /// boundary appears, which for a long-neglected chat is an unbounded
+    /// walk backwards for a divider the user is about to scroll past anyway.
+    fn resolve_unread_marker(&mut self, chat: &str) {
+        let Some(marker) = &self.unread_marker else {
+            return;
+        };
+        if marker.chat != chat || marker.message.is_some() {
+            return;
+        }
+        let count = marker.count;
+        let Some(id) = self.conversations.get(chat).and_then(|conversation| {
+            let incoming: Vec<&Message> = conversation
+                .messages
+                .iter()
+                .filter(|message| !message.from_me)
+                .collect();
+            let first = incoming.len().saturating_sub(count as usize);
+            incoming.get(first).map(|message| message.id.clone())
+        }) else {
+            return;
+        };
+        if let Some(marker) = &mut self.unread_marker {
+            marker.message = Some(id.clone());
+        }
+        self.scroll_anchor = Some(id);
+    }
+
     fn mark_read(&mut self, chat: &str) {
         if let Some(known) = self.chat_mut(chat) {
             known.unread = 0;
@@ -1329,12 +1391,25 @@ impl App {
         }
         self.emoji_start = None;
         self.mention_start = None;
+        // Capture the unread run before `mark_read` below wipes the count:
+        // both the divider and the opening scroll position depend on knowing
+        // where reading stopped.
+        let unread = self.chat(&id).map_or(0, |chat| chat.unread);
+        self.unread_marker = (unread > 0).then(|| UnreadMarker {
+            chat: id.clone(),
+            count: unread,
+            message: None,
+        });
         self.open_chat = Some(id.clone());
         self.page = Page::Chats;
-        self.scroll_to_bottom = true;
-        self.at_bottom = true;
+        // A chat with unread messages opens at the first of them instead of
+        // at the end, so the run is read in order rather than backwards.
+        let opens_at_unread = self.unread_marker.is_some();
+        self.scroll_to_bottom = !opens_at_unread;
+        self.at_bottom = !opens_at_unread;
         self.focus_composer = true;
         self.ensure_loaded(&id);
+        self.resolve_unread_marker(&id);
         if self
             .conversations
             .get(&id)
@@ -2618,6 +2693,116 @@ mod tests {
         assert_eq!(app.open_chat.as_deref(), Some(chat));
         assert_eq!(app.scroll_anchor.as_deref(), Some("old"));
         assert!(!app.scroll_to_bottom, "aims at the hit, not the end");
+    }
+
+    /// An outgoing message the user sent themselves is not part of the
+    /// unread run, so the boundary counts only incoming ones.
+    fn outgoing(chat: &str, id: &str, timestamp: i64) -> Message {
+        Message {
+            from_me: true,
+            ..message(chat, id, timestamp)
+        }
+    }
+
+    #[test]
+    fn a_chat_with_unread_messages_opens_at_the_first_of_them() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let chat = "1@s.whatsapp.net";
+        let mut known = Chat::new(chat.into(), "Ada".into());
+        known.unread = 2;
+        app.chats.push(known);
+        app.conversations.insert(
+            chat.into(),
+            Conversation {
+                requested: true,
+                complete: true,
+                messages: vec![
+                    message(chat, "read", 10),
+                    outgoing(chat, "mine", 20),
+                    message(chat, "first-unread", 30),
+                    message(chat, "newest", 40),
+                ],
+                ..Default::default()
+            },
+        );
+        app.apply(Action::OpenChat(chat.into()), &ctx);
+        assert_eq!(app.scroll_anchor.as_deref(), Some("first-unread"));
+        assert!(!app.scroll_to_bottom, "aims at the unread run, not the end");
+        let marker = app.unread_marker.expect("marker captured before mark_read");
+        assert_eq!(marker.message.as_deref(), Some("first-unread"));
+    }
+
+    /// The divider has to survive `mark_read`, which runs during the same
+    /// open and zeroes the count it was derived from.
+    #[test]
+    fn the_unread_marker_outlives_the_count_it_came_from() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let chat = "1@s.whatsapp.net";
+        let mut known = Chat::new(chat.into(), "Ada".into());
+        known.unread = 1;
+        app.chats.push(known);
+        app.conversations.insert(
+            chat.into(),
+            Conversation {
+                requested: true,
+                complete: true,
+                messages: vec![message(chat, "read", 10), message(chat, "unread", 20)],
+                ..Default::default()
+            },
+        );
+        app.apply(Action::OpenChat(chat.into()), &ctx);
+        assert_eq!(app.chat(chat).map(|chat| chat.unread), Some(0));
+        assert_eq!(
+            app.unread_marker.as_ref().and_then(|m| m.message.as_deref()),
+            Some("unread")
+        );
+    }
+
+    /// Opening a fully read chat behaves exactly as before: straight to the
+    /// newest message, no divider.
+    #[test]
+    fn a_read_chat_still_opens_at_the_end() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let chat = "1@s.whatsapp.net";
+        app.chats.push(Chat::new(chat.into(), "Ada".into()));
+        app.conversations.insert(
+            chat.into(),
+            Conversation {
+                requested: true,
+                complete: true,
+                messages: vec![message(chat, "only", 10)],
+                ..Default::default()
+            },
+        );
+        app.apply(Action::OpenChat(chat.into()), &ctx);
+        assert!(app.scroll_to_bottom);
+        assert!(app.unread_marker.is_none());
+    }
+
+    /// When the unread run is longer than the loaded page, every message on
+    /// screen is unread and the oldest loaded one is the boundary.
+    #[test]
+    fn an_unread_run_longer_than_the_loaded_page_marks_the_oldest() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        let chat = "1@s.whatsapp.net";
+        let mut known = Chat::new(chat.into(), "Ada".into());
+        known.unread = 500;
+        app.chats.push(known);
+        app.conversations.insert(
+            chat.into(),
+            Conversation {
+                requested: true,
+                complete: true,
+                messages: vec![message(chat, "oldest", 10), message(chat, "newest", 20)],
+                ..Default::default()
+            },
+        );
+        app.apply(Action::OpenChat(chat.into()), &ctx);
+        assert_eq!(app.scroll_anchor.as_deref(), Some("oldest"));
     }
 
     #[test]

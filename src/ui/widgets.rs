@@ -468,6 +468,37 @@ pub fn paint_vertical_gradient(ui: &Ui, rect: Rect, top: Color32, bottom: Color3
 }
 
 /// Small pill label used for date separators and pinned markers.
+/// The line marking where unread messages begin.
+///
+/// A rule across the conversation with the label riding on its right end,
+/// so the eye lands on the first unread message rather than on the label.
+/// It uses `danger` because that is the palette's one attention color that
+/// no message chrome already claims — `accent` marks outgoing bubbles and
+/// links, so a rule in it would read as another piece of the conversation.
+pub fn unread_divider(ui: &mut Ui, palette: &Palette, label: &str) -> egui::Response {
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), theme::semibold(11.0), palette.danger);
+    let height = galley.size().y.max(12.0);
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    if ui.is_rect_visible(rect) {
+        let label_left = rect.right() - galley.size().x;
+        let y = rect.center().y;
+        ui.painter().hline(
+            rect.left()..=(label_left - 8.0).max(rect.left()),
+            y,
+            Stroke::new(1.0, palette.danger),
+        );
+        ui.painter().galley(
+            pos2(label_left, y - galley.size().y / 2.0),
+            galley,
+            palette.danger,
+        );
+    }
+    response
+}
+
 pub fn chip(ui: &mut Ui, palette: &Palette, label: &str) -> egui::Response {
     let galley =
         ui.painter()

@@ -821,6 +821,17 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
             "slack" => {
                 app.settings.skin = UiSkin::Slack;
             }
+            // Put the unread run back and reopen the chat, so the
+            // conversation lands on the "New messages" divider instead of at
+            // the end. `populate` already read everything on the way in.
+            "unread" => {
+                if let Some(id) = app.open_chat.clone()
+                    && let Some(chat) = app.chat_mut(&id)
+                {
+                    chat.unread = 2;
+                    app.actions.push(crate::model::Action::OpenChat(id));
+                }
+            }
             "login" => {
                 unlink(app);
                 app.link = LinkStatus::Unlinked {
@@ -1129,6 +1140,7 @@ mod tests {
             "new-contact",
             "light",
             "slack",
+            "unread",
             "archived",
             "offline",
             "syncing",
