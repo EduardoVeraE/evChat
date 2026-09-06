@@ -1,20 +1,20 @@
 [package]
-name = "fastsapp"
+name = "evchat"
 version = "0.12.0"
 edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-only"
 description = "A native WhatsApp client built with Rust and egui"
-repository = "https://github.com/crmne/fastsapp"
+repository = "https://github.com/EduardoVeraE/evChat"
 keywords = ["whatsapp", "chat", "egui", "messaging"]
 categories = ["gui"]
 
 [lib]
-name = "fastsapp"
+name = "evchat"
 path = "src/lib.rs"
 
 [[bin]]
-name = "fastsapp"
+name = "evchat"
 path = "src/main.rs"
 
 [dependencies]

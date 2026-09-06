@@ -85,7 +85,7 @@ pub fn acquire(waker: &crate::backend::Waker) -> Outcome {
     let commands = Arc::clone(&guard.commands);
     let waker = waker.clone();
     let spawned = std::thread::Builder::new()
-        .name("fastsapp-instance".to_owned())
+        .name("evchat-instance".to_owned())
         .spawn(move || serve(listener, &commands, &waker));
     if let Err(error) = spawned {
         log::warn!("cannot listen for other launches: {error}");

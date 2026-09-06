@@ -2630,7 +2630,7 @@ mod tests {
     use crate::model::Content;
 
     fn app() -> App {
-        let root = std::env::temp_dir().join(format!("fastsapp-app-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("evchat-app-{}", std::process::id()));
         App::headless(AppDirs::under(&root), Settings::default()).0
     }
 
@@ -3107,7 +3107,7 @@ mod name_tests {
     use crate::model::{Contact, Content, Delivery, MentionRef};
 
     fn app() -> App {
-        let root = std::env::temp_dir().join(format!("fastsapp-names-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("evchat-names-{}", std::process::id()));
         let (mut app, _events) = App::headless(AppDirs::under(&root), Settings::default());
         app.me = Some("15550001111@s.whatsapp.net".into());
         app.me_name = Some("Carmine".into());

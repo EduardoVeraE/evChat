@@ -4752,7 +4752,7 @@ mod receipt_tests {
         let (commands, inbox) = mpsc::unbounded_channel();
         let (wa_sender, wa_events) = mpsc::unbounded_channel();
         let root =
-            std::env::temp_dir().join(format!("fastsapp-worker-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("evchat-worker-test-{}", std::process::id()));
         let worker = Worker {
             dirs: AppDirs::under(&root),
             events,

@@ -1078,7 +1078,7 @@ mod tests {
     #[test]
     fn alt_navigation_scrolls_the_destination_chat_into_view() {
         let root = std::env::temp_dir().join(format!(
-            "fastsapp-chat-list-{}-{:?}",
+            "evchat-chat-list-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -1133,7 +1133,7 @@ mod tests {
     #[test]
     fn alt_navigation_in_slack_skin_expands_a_collapsed_section() {
         let root = std::env::temp_dir().join(format!(
-            "fastsapp-chat-list-slack-{}-{:?}",
+            "evchat-chat-list-slack-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));

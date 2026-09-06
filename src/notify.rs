@@ -48,7 +48,7 @@ fn deliver(
         .appname("evChat")
         .summary(title)
         .body(body)
-        .icon("fastsapp")
+        .icon("evchat")
         .action("default", "Open");
     if let Some(picture) = picture {
         notification.image_path(&picture.to_string_lossy());

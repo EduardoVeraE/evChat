@@ -31,7 +31,7 @@ impl FastTray {
 
 impl ksni::Tray for FastTray {
     fn id(&self) -> String {
-        "fastsapp".into()
+        "evchat".into()
     }
 
     fn title(&self) -> String {

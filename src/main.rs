@@ -2,13 +2,13 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use fastsapp::{app, backend, paths, settings, single_instance, util};
+use evchat::{app, backend, paths, settings, single_instance, util};
 
 use clap::Parser;
 
 /// A fast, native WhatsApp client.
 #[derive(Debug, Parser)]
-#[command(name = "fastsapp", version, about)]
+#[command(name = "evchat", version, about)]
 struct Cli {
     /// Log more from the WhatsApp library.
     #[arg(short, long)]
@@ -43,9 +43,9 @@ struct Cli {
 fn main() -> eframe::Result<()> {
     let cli = Cli::parse();
     let default_filter = if cli.verbose {
-        "info,fastsapp=debug,whatsapp_rust=debug,wacore=debug"
+        "info,evchat=debug,whatsapp_rust=debug,wacore=debug"
     } else {
-        "warn,fastsapp=info"
+        "warn,evchat=info"
     };
     let dirs = paths::AppDirs::discover();
     let dirs_ready = dirs.ensure();
@@ -100,8 +100,8 @@ fn main() -> eframe::Result<()> {
     }
     #[cfg(feature = "demo")]
     if demo {
-        fastsapp::demo::populate(&mut app);
-        fastsapp::demo::apply_flags(&mut app, cli.demo_page.as_deref());
+        evchat::demo::populate(&mut app);
+        evchat::demo::apply_flags(&mut app, cli.demo_page.as_deref());
     }
     #[cfg(feature = "demo")]
     let shot = cli.demo_shot.clone().map(|path| Shot {
@@ -168,7 +168,7 @@ fn main() -> eframe::Result<()> {
                     break;
                 }
             }
-            fastsapp::tray::idle(std::time::Duration::from_millis(150));
+            evchat::tray::idle(std::time::Duration::from_millis(150));
         }
         let quit = slot
             .lock()
@@ -211,7 +211,7 @@ fn log_panics(path: std::path::PathBuf) {
         previous(info);
         let thread = std::thread::current();
         let entry = format!(
-            "{} fastsapp {} on thread {:?}: {info}\n",
+            "{} evchat {} on thread {:?}: {info}\n",
             jiff::Timestamp::now(),
             env!("CARGO_PKG_VERSION"),
             thread.name().unwrap_or("unnamed"),
@@ -240,7 +240,7 @@ fn native_options() -> eframe::NativeOptions {
     let demo_size = demo_size_arg().unwrap_or([1180.0, 780.0]);
     let viewport = egui::ViewportBuilder::default()
         .with_title("evChat")
-        .with_app_id("fastsapp")
+        .with_app_id("evchat")
         .with_inner_size(demo_size)
         .with_min_inner_size([720.0, 480.0])
         .with_icon(app_icon())

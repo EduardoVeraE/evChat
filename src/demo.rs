@@ -795,7 +795,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
             "update" => {
                 app.update = Some(crate::updates::Release {
                     version: "99.0.0".to_owned(),
-                    url: "https://github.com/crmne/fastsapp/releases/latest".to_owned(),
+                    url: "https://github.com/crmne/evchat/releases/latest".to_owned(),
                 });
             }
             "shortcuts" => app.dialog = Some(Dialog::Shortcuts),
@@ -1068,7 +1068,7 @@ mod tests {
 
     fn app() -> App {
         let root = std::env::temp_dir().join(format!(
-            "fastsapp-demo-{}-{:?}",
+            "evchat-demo-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
