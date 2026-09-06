@@ -10,7 +10,7 @@ use crate::theme::{self, Icon, Palette};
 use super::widgets;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let panel = egui::Panel::left("chats")
         .resizable(true)
         .default_size(app.settings.sidebar_width)
@@ -36,7 +36,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn header(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     Frame::new()
         .inner_margin(Margin {
             left: 14,
@@ -143,7 +143,7 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn list_whatsapp(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     if !app.search.trim().is_empty() {
         results(app, ui);
         return;
@@ -208,7 +208,7 @@ fn list_whatsapp(app: &mut App, ui: &mut egui::Ui) {
 /// Slack-style sidebar: Starred / Channels / Direct Messages, each a
 /// collapsible section of compact rows in one scroll area.
 fn list_slack(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     if !app.search.trim().is_empty() {
         results(app, ui);
         return;
@@ -352,7 +352,7 @@ fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count
     let response = ui.interact(rect, slack_section_header_id(label), Sense::click());
     if ui.is_rect_visible(rect) {
         if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, palette.sidebar_hover);
+            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
         }
         let chevron = if open {
             Icon::ChevronDown
@@ -362,21 +362,21 @@ fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count
         let icon_rect =
             Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(11.0));
         chevron
-            .image(palette.sidebar_text, 11.0)
+            .image(palette.secondary, 11.0)
             .paint_at(ui, icon_rect);
         ui.painter().text(
             pos2(rect.left() + 32.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             label.to_uppercase(),
             theme::semibold(11.5),
-            palette.sidebar_text,
+            palette.secondary,
         );
         ui.painter().text(
             pos2(rect.right() - 14.0, rect.center().y),
             egui::Align2::RIGHT_CENTER,
             count.to_string(),
             theme::regular(11.0),
-            palette.sidebar_text,
+            palette.secondary,
         );
     }
     if response
@@ -393,7 +393,7 @@ fn slack_section_header(ui: &mut egui::Ui, palette: &Palette, label: &str, count
 /// a small avatar for direct messages, single-line name, no preview text.
 /// Unread renders as a bold name plus a right-aligned count badge.
 fn slack_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let title = app.chat_title(chat);
     let selected = app.open_chat.as_deref() == Some(chat.id.as_str());
     let unread = chat.unread > 0;
@@ -403,14 +403,14 @@ fn slack_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     );
     if ui.is_rect_visible(rect) {
         if selected {
-            ui.painter().rect_filled(rect, 0.0, palette.sidebar_active);
+            ui.painter().rect_filled(rect, 0.0, palette.surface_active);
         } else if response.hovered() {
-            ui.painter().rect_filled(rect, 0.0, palette.sidebar_hover);
+            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
         }
         let text_color = if selected || unread {
-            palette.sidebar_text_active
+            palette.text
         } else {
-            palette.sidebar_text
+            palette.secondary
         };
         let is_channel = matches!(chat.kind, ChatKind::Group | ChatKind::Broadcast);
         let left = if is_channel {
@@ -476,7 +476,7 @@ fn slack_row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     if response.clicked() {
         app.actions.push(Action::OpenChat(chat.id.clone()));
     }
-    let menu_palette = palette;
+    let menu_palette = app.palette; // not sidebar-scoped: floating popup overlay
     egui::Popup::context_menu(&response)
         .frame(widgets::menu_frame(&menu_palette))
         .show(|ui| {
@@ -507,7 +507,7 @@ fn row_scroll_offset(
 
 /// Search results grouped into chats, messages, and contacts.
 fn results(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let chats: Vec<Chat> = app.visible_chats().into_iter().cloned().collect();
     let hits: Vec<Message> = app.search_hits.clone();
     let contacts: Vec<Contact> = app.matching_contacts().into_iter().cloned().collect();
@@ -570,7 +570,7 @@ fn section(ui: &mut egui::Ui, palette: &Palette, label: &str) {
 
 /// A message search result. Clicking it opens the chat at that message.
 fn hit_row(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let title = match app.chat(&hit.chat) {
         Some(chat) => app.chat_title(&chat.clone()),
         None => app.display_name_or(&hit.chat, None),
@@ -664,7 +664,7 @@ fn hit_row(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
 
 /// A contact without a chat. Clicking starts one.
 fn contact_row(app: &mut App, ui: &mut egui::Ui, contact: &Contact) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let name = contact
         .display_name()
         .map(str::to_owned)
@@ -725,7 +725,7 @@ fn contact_row(app: &mut App, ui: &mut egui::Ui, contact: &Contact) {
 }
 
 fn archive_row(app: &mut App, ui: &mut egui::Ui, count: usize) {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let (rect, response) = ui.allocate_exact_size(
         vec2(ui.available_width(), theme::ROW_HEIGHT),
         Sense::click(),
@@ -768,7 +768,7 @@ fn archive_row(app: &mut App, ui: &mut egui::Ui, count: usize) {
 }
 
 fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
-    let palette = app.palette;
+    let palette = app.palette.for_sidebar();
     let title = app.chat_title(chat);
     let selected = app.open_chat.as_deref() == Some(chat.id.as_str());
     let now = crate::util::now();
@@ -917,7 +917,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     if response.clicked() {
         app.actions.push(Action::OpenChat(chat.id.clone()));
     }
-    let menu_palette = palette;
+    let menu_palette = app.palette; // not sidebar-scoped: floating popup overlay
     egui::Popup::context_menu(&response)
         .frame(widgets::menu_frame(&menu_palette))
         .show(|ui| {
@@ -996,6 +996,33 @@ mod tests {
     use super::*;
     use crate::paths::AppDirs;
     use crate::settings::Settings;
+
+    /// Guards the fix for the bug this module keeps re-introducing: a draw
+    /// function that binds `app.palette` directly paints the sidebar with
+    /// the message-pane tokens, which is invisible in the WhatsApp skin —
+    /// where the two agree — and unreadable in the Slack skin, where the
+    /// sidebar is aubergine. Neither the compiler nor a screenshot test
+    /// catches that, so check the source: every binding in this file goes
+    /// through `for_sidebar` unless it is explicitly marked as chrome that
+    /// floats outside the sidebar.
+    #[test]
+    fn every_sidebar_palette_binding_is_scoped() {
+        let source = include_str!("chats.rs");
+        let production = &source[..source.find("#[cfg(test)]").expect("test module")];
+        let offenders: Vec<&str> = production
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.contains("app.palette"))
+            .filter(|line| !line.starts_with("//"))
+            .filter(|line| {
+                !line.contains("for_sidebar()") && !line.contains("not sidebar-scoped")
+            })
+            .collect();
+        assert!(
+            offenders.is_empty(),
+            "unscoped sidebar palette bindings: {offenders:?}"
+        );
+    }
 
     #[test]
     fn alt_navigation_scrolls_the_destination_chat_into_view() {

@@ -33,14 +33,35 @@ pub struct Palette {
     pub link: Color32,
     /// Read-receipt blue.
     pub read: Color32,
-    /// Sidebar-scoped hover fill (row highlight in the chat list only).
-    pub sidebar_hover: Color32,
-    /// Sidebar-scoped active/selected fill (row highlight in the chat list only).
-    pub sidebar_active: Color32,
-    /// Sidebar-scoped text color for read rows and section headers.
-    pub sidebar_text: Color32,
-    /// Sidebar-scoped text color for unread and selected rows.
-    pub sidebar_text_active: Color32,
+    /// Colors the chat-list sidebar uses in place of the tokens above.
+    pub sidebar: Sidebar,
+}
+
+/// The sidebar's own copy of every token whose value depends on what the
+/// chat list is painted on.
+///
+/// The sidebar fills its panel with [`Palette::panel`], which in the Slack
+/// skin is a saturated aubergine rather than the neutral window the shared
+/// tokens are tuned against. A single flat token set cannot serve both: a
+/// grey that reads on the message pane disappears on aubergine, and the
+/// lilac that reads on aubergine is illegible on white. Each field here
+/// replaces the identically named field of [`Palette`] for the duration of
+/// the sidebar, via [`Palette::for_sidebar`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sidebar {
+    pub surface: Color32,
+    pub surface_hover: Color32,
+    pub surface_active: Color32,
+    pub outline: Color32,
+    /// Unread, selected, and otherwise emphasized row text.
+    pub text: Color32,
+    /// Read row text, section headers, and idle header icons.
+    pub secondary: Color32,
+    /// Timestamps, previews, and muted or pinned glyphs.
+    pub dim: Color32,
+    pub accent: Color32,
+    pub accent_hover: Color32,
+    pub on_accent: Color32,
 }
 
 impl Palette {
@@ -68,10 +89,7 @@ impl Palette {
             bubble_out: Color32::from_rgb(0x00, 0x5c, 0x4b),
             link: Color32::from_rgb(0x53, 0xbd, 0xeb),
             read: Color32::from_rgb(0x53, 0xbd, 0xeb),
-            sidebar_hover: Color32::from_rgb(0x2a, 0x39, 0x42),
-            sidebar_active: Color32::from_rgb(0x35, 0x44, 0x4d),
-            sidebar_text: Color32::from_rgb(0xe9, 0xed, 0xef),
-            sidebar_text_active: Color32::from_rgb(0xe9, 0xed, 0xef),
+            sidebar: Sidebar::whatsapp_dark(),
         }
     }
 
@@ -99,10 +117,7 @@ impl Palette {
             bubble_out: Color32::from_rgb(0xd9, 0xfd, 0xd3),
             link: Color32::from_rgb(0x02, 0x7e, 0xb5),
             read: Color32::from_rgb(0x53, 0xbd, 0xeb),
-            sidebar_hover: Color32::from_rgb(0xe6, 0xe9, 0xec),
-            sidebar_active: Color32::from_rgb(0xd9, 0xdd, 0xe1),
-            sidebar_text: Color32::from_rgb(0x11, 0x1b, 0x21),
-            sidebar_text_active: Color32::from_rgb(0x11, 0x1b, 0x21),
+            sidebar: Sidebar::whatsapp_light(),
         }
     }
 
@@ -113,8 +128,8 @@ impl Palette {
             panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
             surface: Color32::from_rgb(0x22, 0x25, 0x28),
             // Neutral grey pair for the message pane, dialogs, and emoji
-            // picker against the #1A1D21 window (sidebar hover/active use
-            // the aubergine/blue tokens below instead).
+            // picker against the #1A1D21 window; the sidebar takes its
+            // aubergine/blue equivalents from `Sidebar::slack` instead.
             surface_hover: Color32::from_rgb(0x2c, 0x2f, 0x33),
             surface_active: Color32::from_rgb(0x3a, 0x3d, 0x42),
             outline: Color32::from_rgb(0x2c, 0x2f, 0x33),
@@ -133,10 +148,7 @@ impl Palette {
             bubble_out: Color32::from_rgb(0x28, 0x2b, 0x2e),
             link: Color32::from_rgb(0x1d, 0x9b, 0xd1),
             read: Color32::from_rgb(0x1d, 0x9b, 0xd1),
-            sidebar_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
-            sidebar_active: Color32::from_rgb(0x11, 0x64, 0xa3),
-            sidebar_text: Color32::from_rgb(0xbc, 0xab, 0xbc),
-            sidebar_text_active: Color32::from_rgb(0xff, 0xff, 0xff),
+            sidebar: Sidebar::slack(),
         }
     }
 
@@ -147,14 +159,14 @@ impl Palette {
             panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
             surface: Color32::from_rgb(0xf8, 0xf8, 0xf8),
             // Neutral grey pair for the message pane, dialogs, and emoji
-            // picker against the white window / #F8F8F8 surface (sidebar
-            // hover/active use the aubergine/blue tokens below instead).
+            // picker against the white window / #F8F8F8 surface; the sidebar
+            // takes its aubergine/blue equivalents from `Sidebar::slack`.
             surface_hover: Color32::from_rgb(0xef, 0xef, 0xef),
             surface_active: Color32::from_rgb(0xe2, 0xe2, 0xe2),
             outline: Color32::from_rgb(0xe8, 0xe8, 0xe8),
             text: Color32::from_rgb(0x1d, 0x1c, 0x1d),
             // Neutral grey secondary text that reads on white/#F8F8F8; the
-            // sidebar lilac lives in `sidebar_text` instead.
+            // sidebar lilac lives in `Sidebar::slack` instead.
             secondary: Color32::from_rgb(0x61, 0x60, 0x61),
             dim: Color32::from_rgb(0x8f, 0x8a, 0x8f),
             accent: Color32::from_rgb(0x11, 0x64, 0xa3),
@@ -169,10 +181,36 @@ impl Palette {
             bubble_out: Color32::from_rgb(0xef, 0xef, 0xef),
             link: Color32::from_rgb(0x11, 0x64, 0xa3),
             read: Color32::from_rgb(0x11, 0x64, 0xa3),
-            sidebar_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
-            sidebar_active: Color32::from_rgb(0x11, 0x64, 0xa3),
-            sidebar_text: Color32::from_rgb(0xbc, 0xab, 0xbc),
-            sidebar_text_active: Color32::from_rgb(0xff, 0xff, 0xff),
+            sidebar: Sidebar::slack(),
+        }
+    }
+
+    /// The palette to render the chat-list sidebar with.
+    ///
+    /// Every token that depends on the background is swapped for the
+    /// sidebar's own value, so the sidebar draw path and the shared
+    /// `widgets::` helpers it calls both pick up the scoped colors without
+    /// needing a sidebar-specific variant of each one. Tokens that mean the
+    /// same thing everywhere — read receipts, link blue, danger, the popup
+    /// overlay — are left alone.
+    ///
+    /// `window` follows `panel` because the sidebar *is* the panel: a widget
+    /// that falls back to the window color would otherwise punch a
+    /// message-pane-colored hole in it.
+    pub fn for_sidebar(&self) -> Self {
+        Self {
+            window: self.panel,
+            surface: self.sidebar.surface,
+            surface_hover: self.sidebar.surface_hover,
+            surface_active: self.sidebar.surface_active,
+            outline: self.sidebar.outline,
+            text: self.sidebar.text,
+            secondary: self.sidebar.secondary,
+            dim: self.sidebar.dim,
+            accent: self.sidebar.accent,
+            accent_hover: self.sidebar.accent_hover,
+            on_accent: self.sidebar.on_accent,
+            ..*self
         }
     }
 
@@ -193,6 +231,67 @@ impl Palette {
             (0.45, 0.62)
         };
         hsl(hue, saturation, lightness)
+    }
+}
+
+impl Sidebar {
+    /// The WhatsApp skin paints its sidebar on the same neutral panel as the
+    /// rest of the window, so these mirror the shared tokens exactly and the
+    /// projection is a no-op for that skin.
+    pub fn whatsapp_dark() -> Self {
+        Self {
+            surface: Color32::from_rgb(0x20, 0x2c, 0x33),
+            surface_hover: Color32::from_rgb(0x2a, 0x39, 0x42),
+            surface_active: Color32::from_rgb(0x35, 0x44, 0x4d),
+            outline: Color32::from_rgb(0x22, 0x2d, 0x34),
+            text: Color32::from_rgb(0xe9, 0xed, 0xef),
+            secondary: Color32::from_rgb(0x86, 0x96, 0xa0),
+            dim: Color32::from_rgb(0x66, 0x77, 0x81),
+            accent: Color32::from_rgb(0x00, 0xa8, 0x84),
+            accent_hover: Color32::from_rgb(0x06, 0xcf, 0x9c),
+            on_accent: Color32::from_rgb(0x0b, 0x14, 0x1a),
+        }
+    }
+
+    pub fn whatsapp_light() -> Self {
+        Self {
+            surface: Color32::from_rgb(0xf0, 0xf2, 0xf5),
+            surface_hover: Color32::from_rgb(0xe6, 0xe9, 0xec),
+            surface_active: Color32::from_rgb(0xd9, 0xdd, 0xe1),
+            outline: Color32::from_rgb(0xe9, 0xed, 0xef),
+            text: Color32::from_rgb(0x11, 0x1b, 0x21),
+            secondary: Color32::from_rgb(0x66, 0x77, 0x81),
+            dim: Color32::from_rgb(0x8f, 0x9c, 0xa5),
+            accent: Color32::from_rgb(0x00, 0xa8, 0x84),
+            accent_hover: Color32::from_rgb(0x00, 0x8f, 0x6f),
+            on_accent: Color32::WHITE,
+        }
+    }
+
+    /// The Slack skin keeps the aubergine sidebar in both light and dark, so
+    /// one set of values serves both: these are tuned against the #3F0E40
+    /// panel, not against the window behind the message pane.
+    pub fn slack() -> Self {
+        Self {
+            // Search field and other inset chrome: a lifted aubergine, so it
+            // reads as recessed against #3F0E40 instead of as a dark hole.
+            surface: Color32::from_rgb(0x52, 0x26, 0x53),
+            surface_hover: Color32::from_rgb(0x35, 0x0d, 0x36),
+            surface_active: Color32::from_rgb(0x11, 0x64, 0xa3),
+            // Row separators and the panel edge. The message-pane outline is
+            // near-black and vanishes on aubergine.
+            outline: Color32::from_rgb(0x52, 0x26, 0x53),
+            text: Color32::from_rgb(0xff, 0xff, 0xff),
+            // Read rows and idle header icons. Lighter than the previous
+            // #BCABBC, which sat too close to the panel to read at 13px.
+            secondary: Color32::from_rgb(0xd6, 0xc9, 0xd6),
+            // Timestamps and previews. Still lilac rather than the neutral
+            // grey the message pane uses, which is nearly invisible here.
+            dim: Color32::from_rgb(0xab, 0x9b, 0xab),
+            accent: Color32::from_rgb(0x2b, 0xac, 0x76),
+            accent_hover: Color32::from_rgb(0x3f, 0xc9, 0x8f),
+            on_accent: Color32::from_rgb(0xff, 0xff, 0xff),
+        }
     }
 }
 
@@ -874,6 +973,87 @@ mod tests {
             assert!(!bytes.is_empty(), "{icon:?} is empty");
             assert!(uri.ends_with(".svg"));
             assert_eq!(icon.uri(), *uri);
+        }
+    }
+
+    /// The WhatsApp skin paints its sidebar on the same neutral panel as
+    /// everything else, so scoping must not shift a single one of its
+    /// colors. This is what lets the sidebar render unconditionally through
+    /// `for_sidebar` without touching that skin's appearance.
+    #[test]
+    fn scoping_the_sidebar_is_a_no_op_for_whatsapp() {
+        for palette in [Palette::dark(), Palette::light()] {
+            let scoped = palette.for_sidebar();
+            assert_eq!(scoped.surface, palette.surface);
+            assert_eq!(scoped.surface_hover, palette.surface_hover);
+            assert_eq!(scoped.surface_active, palette.surface_active);
+            assert_eq!(scoped.outline, palette.outline);
+            assert_eq!(scoped.text, palette.text);
+            assert_eq!(scoped.secondary, palette.secondary);
+            assert_eq!(scoped.dim, palette.dim);
+            assert_eq!(scoped.accent, palette.accent);
+            assert_eq!(scoped.accent_hover, palette.accent_hover);
+            assert_eq!(scoped.on_accent, palette.on_accent);
+        }
+    }
+
+    /// The regression this scoping exists for: the Slack sidebar sits on
+    /// aubergine while the message pane sits on a neutral window, so every
+    /// background-dependent token must actually differ between them. If a
+    /// new Slack sidebar value is ever copied from the shared token, this
+    /// fails rather than shipping unreadable text.
+    #[test]
+    fn slack_sidebar_tokens_never_match_the_message_pane() {
+        for palette in [Palette::slack_dark(), Palette::slack_light()] {
+            let scoped = palette.for_sidebar();
+            for (name, sidebar, pane) in [
+                ("surface", scoped.surface, palette.surface),
+                ("surface_hover", scoped.surface_hover, palette.surface_hover),
+                (
+                    "surface_active",
+                    scoped.surface_active,
+                    palette.surface_active,
+                ),
+                ("outline", scoped.outline, palette.outline),
+                ("text", scoped.text, palette.text),
+                ("secondary", scoped.secondary, palette.secondary),
+                ("dim", scoped.dim, palette.dim),
+                ("accent", scoped.accent, palette.accent),
+            ] {
+                assert_ne!(sidebar, pane, "Slack {name} is shared with the message pane");
+            }
+        }
+    }
+
+    /// Both Slack themes keep the same aubergine sidebar, so their scoped
+    /// colors have to stay identical even as the panes around them diverge.
+    #[test]
+    fn both_slack_themes_share_one_sidebar() {
+        assert_eq!(
+            Palette::slack_dark().sidebar,
+            Palette::slack_light().sidebar
+        );
+    }
+
+    /// Tokens that mean the same thing on any background must survive
+    /// scoping untouched; the popup overlay in particular is drawn over the
+    /// message pane even when opened from a sidebar row.
+    #[test]
+    fn scoping_leaves_background_independent_tokens_alone() {
+        for palette in [
+            Palette::dark(),
+            Palette::light(),
+            Palette::slack_dark(),
+            Palette::slack_light(),
+        ] {
+            let scoped = palette.for_sidebar();
+            assert_eq!(scoped.overlay, palette.overlay);
+            assert_eq!(scoped.shadow, palette.shadow);
+            assert_eq!(scoped.link, palette.link);
+            assert_eq!(scoped.read, palette.read);
+            assert_eq!(scoped.danger, palette.danger);
+            assert_eq!(scoped.panel, palette.panel);
+            assert_eq!(scoped.window, palette.panel);
         }
     }
 
