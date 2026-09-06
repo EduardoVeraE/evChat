@@ -198,5 +198,8 @@ and could get an account suspended. Use it at your own risk.
 
 ## License
 
-MIT. Inter and Noto Color Emoji are under the SIL Open Font License; the icons
-are from [Lucide](https://lucide.dev) (ISC).
+GPL-3.0. evChat is a fork of [FastsApp](https://github.com/crmne/fastsapp),
+which is MIT-licensed; that notice is kept in `LICENSE.MIT` and still covers
+the inherited code. See `NOTICE` for the details. Inter and Noto Color Emoji
+are under the SIL Open Font License; the icons are from
+[Lucide](https://lucide.dev) (ISC).

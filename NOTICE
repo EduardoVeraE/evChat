@@ -1,0 +1,18 @@
+evChat
+Copyright (C) 2026 Eduardo Vera
+
+This program is distributed under the GNU General Public License, version 3.
+See LICENSE for the full text.
+
+evChat is a fork of FastsApp (https://github.com/crmne/fastsapp), which is
+distributed under the MIT License:
+
+    Copyright (c) 2026 Carmine Paolino
+
+The MIT License requires that its copyright notice and permission notice be
+retained in all copies or substantial portions of the software. They are kept
+in LICENSE.MIT and continue to cover the code inherited from FastsApp, which
+is redistributed here under the GPL as the MIT License permits.
+
+Bundled assets keep their own terms: Inter and Noto Color Emoji are under the
+SIL Open Font License, and the Lucide icons are under the ISC License.
