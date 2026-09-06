@@ -11,7 +11,8 @@ use std::time::Duration;
 /// Fixed high loopback port outside the ephemeral range.
 const INSTANCE_PORT: u16 = 47_119;
 
-/// Request and reply prefix used to identify FastsApp.
+/// Request and reply prefix used to identify the app. It stays
+/// `fastsapp:` so a running older build is still surfaced after an upgrade.
 const PREFIX: &str = "fastsapp:";
 const OK_REPLY: &str = "fastsapp:ok";
 
@@ -42,7 +43,7 @@ impl Guard {
     }
 }
 
-/// Sends one request and verifies the FastsApp reply prefix.
+/// Sends one request and verifies the evChat reply prefix.
 pub fn send(verb: &str) -> std::io::Result<()> {
     send_to(INSTANCE_PORT, verb)
 }
@@ -59,7 +60,7 @@ fn send_to(port: u16, verb: &str) -> std::io::Result<()> {
     } else {
         Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "the port is held by something other than FastsApp",
+            "the port is held by something other than evChat",
         ))
     }
 }
@@ -68,11 +69,11 @@ pub fn acquire(waker: &crate::backend::Waker) -> Outcome {
     let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, INSTANCE_PORT)) {
         Ok(listener) => listener,
         Err(_) => {
-            // If the port is held, continue only when it is not FastsApp.
+            // If the port is held, continue only when it is not evChat.
             if send("show").is_ok() {
                 return Outcome::Surfaced;
             }
-            log::warn!("port {INSTANCE_PORT} is busy but not with FastsApp; running unguarded");
+            log::warn!("port {INSTANCE_PORT} is busy but not with evChat; running unguarded");
             return Outcome::Only(Guard {
                 commands: Default::default(),
             });
@@ -103,7 +104,7 @@ fn serve(
         let Some(line) = read_line(&mut stream) else {
             continue;
         };
-        // Ignore clients without the FastsApp prefix.
+        // Ignore clients without the evChat prefix.
         if let Some(command) = parse(&line) {
             let _ = stream.write_all(format!("{OK_REPLY}\n").as_bytes());
             commands
@@ -170,7 +171,7 @@ mod tests {
             std::thread::spawn(move || serve(listener, &commands, &waker))
         };
 
-        send_to(port, "show").expect("answered as FastsApp");
+        send_to(port, "show").expect("answered as evChat");
         // Unknown verbs close the connection without a reply.
         assert!(send_to(port, "frobnicate").is_err());
 

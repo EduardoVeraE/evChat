@@ -1172,7 +1172,7 @@ impl App {
                 Event::UpdateAvailable { version, url } => {
                     let notice = crate::updates::Release { version, url };
                     if self.update.as_ref() != Some(&notice) {
-                        self.toast(format!("FastsApp {} is available", notice.version));
+                        self.toast(format!("evChat {} is available", notice.version));
                     }
                     self.update = Some(notice);
                 }

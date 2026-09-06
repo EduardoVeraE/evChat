@@ -84,7 +84,7 @@ fn main() -> eframe::Result<()> {
         match single_instance::acquire(&waker) {
             single_instance::Outcome::Only(guard) => Some(guard),
             single_instance::Outcome::Surfaced => {
-                log::info!("FastsApp is already running; asked it to show its window");
+                log::info!("evChat is already running; asked it to show its window");
                 return Ok(());
             }
         }
@@ -119,6 +119,10 @@ fn main() -> eframe::Result<()> {
         #[cfg(feature = "demo")]
         let creator_shot = shot.clone();
         eframe::run_native(
+            // eframe keys persisted window geometry by this name, so it is
+            // storage rather than a label. Renaming it forgets every user's
+            // window size and position; the displayed title is set by
+            // `native_options`.
             "FastsApp",
             native_options(),
             Box::new(move |cc| {
@@ -235,7 +239,7 @@ fn demo_size_arg() -> Option<[f32; 2]> {
 fn native_options() -> eframe::NativeOptions {
     let demo_size = demo_size_arg().unwrap_or([1180.0, 780.0]);
     let viewport = egui::ViewportBuilder::default()
-        .with_title("FastsApp")
+        .with_title("evChat")
         .with_app_id("fastsapp")
         .with_inner_size(demo_size)
         .with_min_inner_size([720.0, 480.0])

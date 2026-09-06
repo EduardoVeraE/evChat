@@ -1,4 +1,4 @@
-//! Where FastsApp keeps its files.
+//! Where evChat keeps its files.
 //!
 //! Configuration, session state, and caches use separate standard platform
 //! directories. Clearing a cache does not remove device keys.

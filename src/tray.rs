@@ -35,7 +35,7 @@ impl ksni::Tray for FastTray {
     }
 
     fn title(&self) -> String {
-        "FastsApp".into()
+        "evChat".into()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -62,7 +62,7 @@ impl ksni::Tray for FastTray {
         use ksni::menu::*;
         vec![
             StandardItem {
-                label: "Show or hide FastsApp".into(),
+                label: "Show or hide evChat".into(),
                 activate: Box::new(|tray: &mut Self| tray.send(TrayCommand::ShowHide)),
                 ..Default::default()
             }

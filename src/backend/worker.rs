@@ -514,7 +514,7 @@ impl Worker {
             // WhatsApp reads the linked-device name, version, and icon at pairing.
             .with_device_props(
                 DevicePropsOverride::new()
-                    .with_os("FastsApp")
+                    .with_os("evChat")
                     .with_version(app_version())
                     .with_platform_type(wa::device_props::PlatformType::DESKTOP),
             )
@@ -977,7 +977,7 @@ impl Worker {
             }
             E::ClientOutdated(_) => {
                 self.set_status(LinkStatus::Failed(
-                    "WhatsApp rejected this version of FastsApp. Update the app".to_owned(),
+                    "WhatsApp rejected this version of evChat. Update the app".to_owned(),
                 ));
             }
             E::Messages(batch) => {

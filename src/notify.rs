@@ -45,7 +45,7 @@ fn deliver(
 ) {
     let mut notification = notify_rust::Notification::new();
     notification
-        .appname("FastsApp")
+        .appname("evChat")
         .summary(title)
         .body(body)
         .icon("fastsapp")
@@ -74,7 +74,7 @@ fn deliver(
     _wake: impl Fn() + Send + 'static,
 ) {
     let mut notification = notify_rust::Notification::new();
-    notification.appname("FastsApp").summary(title).body(body);
+    notification.appname("evChat").summary(title).body(body);
     // Windows uses the image; macOS always uses the app icon.
     if let Some(picture) = picture {
         notification.image_path(&picture.to_string_lossy());
@@ -98,7 +98,7 @@ mod tests {
             .and_then(|entries| entries.flatten().map(|entry| entry.path()).next());
         show(
             "Ada Lovelace".into(),
-            "A test from FastsApp, with a picture".into(),
+            "A test from evChat, with a picture".into(),
             picture,
             "test".into(),
             Default::default(),
