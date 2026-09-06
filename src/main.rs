@@ -119,11 +119,8 @@ fn main() -> eframe::Result<()> {
         #[cfg(feature = "demo")]
         let creator_shot = shot.clone();
         eframe::run_native(
-            // eframe keys persisted window geometry by this name, so it is
-            // storage rather than a label. Renaming it forgets every user's
-            // window size and position; the displayed title is set by
-            // `native_options`.
-            "FastsApp",
+            // Also the key eframe stores window geometry under.
+            "evChat",
             native_options(),
             Box::new(move |cc| {
                 creator_waker.attach(&cc.egui_ctx);

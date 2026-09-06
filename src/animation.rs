@@ -591,12 +591,12 @@ mod tests {
 mod probe {
     use super::*;
 
-    /// Decodes the file in `FASTSAPP_MP4_PROBE`:
-    /// `FASTSAPP_MP4_PROBE=some.mp4 cargo test --all-features probe -- --ignored --nocapture`.
+    /// Decodes the file in `EVCHAT_MP4_PROBE`:
+    /// `EVCHAT_MP4_PROBE=some.mp4 cargo test --all-features probe -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs a file to look at"]
     fn decodes_the_file_named_by_the_environment() {
-        let Some(path) = std::env::var_os("FASTSAPP_MP4_PROBE") else {
+        let Some(path) = std::env::var_os("EVCHAT_MP4_PROBE") else {
             return;
         };
         let started = Instant::now();

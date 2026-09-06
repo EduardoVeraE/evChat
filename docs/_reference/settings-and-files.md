@@ -26,11 +26,11 @@ the phone. Clearing the media cache makes evChat download attachments again.
 Expired attachments may still be available through the phone.
 
 On macOS, settings, state, and the logs are in
-`~/Library/Application Support/me.paolino.evchat` and the caches in
-`~/Library/Caches/me.paolino.evchat`. On Windows, settings are in
-`%APPDATA%\paolino\evchat\config`, state and the logs in
-`%LOCALAPPDATA%\paolino\evchat\data`, and the caches in
-`%LOCALAPPDATA%\paolino\evchat\cache`.
+`~/Library/Application Support/io.github.eduardoverae.evchat` and the caches in
+`~/Library/Caches/io.github.eduardoverae.evchat`. On Windows, settings are in
+`%APPDATA%\eduardoverae\evchat\config`, state and the logs in
+`%LOCALAPPDATA%\eduardoverae\evchat\data`, and the caches in
+`%LOCALAPPDATA%\eduardoverae\evchat\cache`.
 
 ## Settings
 
@@ -49,7 +49,7 @@ Changes on the Settings page are saved to `settings.json` immediately:
 - **Notifications**: use desktop notifications with the chat picture.
 - **Check for updates**: ask GitHub once a day whether a newer release exists.
 - **GIPHY API key**: required for GIF search unless the build includes one.
-  Set `FASTSAPP_GIPHY_KEY` at compile time to include a default key.
+  Set `EVCHAT_GIPHY_KEY` at compile time to include a default key.
 
 ## The log
 

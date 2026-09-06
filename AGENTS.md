@@ -112,14 +112,18 @@ protocol. These notes are for coding agents and new contributors.
   player must use an explicit `Layout::left_to_right` at their own width.
   `src/ui/picker.rs` is the emoji/GIF/sticker panel. GIF search uses the
   key from Settings, else one baked in at build time from
-  `FASTSAPP_GIPHY_KEY` (`option_env!`); the repository carries none. The
+  `EVCHAT_GIPHY_KEY` (`option_env!`); the repository carries none. The
   phone's recently used stickers arrive in `HistorySync.recent_stickers`
   when the device links and live in the archive's `stickers` table as raw
   `StickerMetadata`, fetched when the picker opens; favourite stickers sync
   through app state (`FavoriteSticker`), which whatsapp-rust does not
   surface, so they are not shown.
-- `src/paths.rs` moves a setup left by the app's earlier name
-  (`fastwhatsapp`) over once, so the linked device survives the rename.
+- `src/paths.rs` moves a setup left under an earlier identity of this app
+  over once, so the linked device survives a rename. The chain in
+  `PREVIOUS_IDENTITIES` holds whole `(qualifier, organization, application)`
+  triples, newest first. Only identities evChat itself has shipped under
+  belong there: `adopt` moves directories rather than copying them, so
+  listing another application would take its data away from it.
 - The app outlives the window, as in fastpotify: `main` runs
   `eframe::run_native` in a loop; closing the window with "keep running"
   on sets `hide_intent`, the window is destroyed, and a headless loop keeps

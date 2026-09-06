@@ -160,8 +160,10 @@ to your phone and linked devices.
 | Log of the last run | `~/.local/state/evchat/evchat.log` | `--verbose` for more |
 
 macOS and Windows use the standard platform directories selected by the
-`directories` crate. On first start, evChat moves data from its old
-`fastwhatsapp` paths so the device remains linked.
+`directories` crate. On first start, evChat moves data from the paths it
+used under an earlier name so the device remains linked. It never adopts
+another application's directories, so a co-installed FastsApp is left
+alone.
 
 ## Developing
 
@@ -177,7 +179,7 @@ To include a default GIPHY key for GIF search, set it at build time. A key in
 Settings overrides it:
 
 ```sh
-FASTSAPP_GIPHY_KEY=your-key cargo build --release
+EVCHAT_GIPHY_KEY=your-key cargo build --release
 ```
 
 `AGENTS.md` describes the architecture and the rules for changes.

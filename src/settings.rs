@@ -108,8 +108,8 @@ impl Default for Settings {
     }
 }
 
-/// Optional build-time GIPHY key from `FASTSAPP_GIPHY_KEY`.
-pub const BUILT_IN_GIPHY_KEY: Option<&str> = option_env!("FASTSAPP_GIPHY_KEY");
+/// Optional build-time GIPHY key from `EVCHAT_GIPHY_KEY`.
+pub const BUILT_IN_GIPHY_KEY: Option<&str> = option_env!("EVCHAT_GIPHY_KEY");
 
 impl Settings {
     /// Returns the user key, built-in key, or `None`.

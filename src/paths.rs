@@ -20,18 +20,25 @@ pub struct AppDirs {
 impl AppDirs {
     /// Reverse-DNS identity of the current directories, as
     /// (qualifier, organization, application).
-    const IDENTITY: Identity = ("me", "paolino", "evchat");
+    ///
+    /// Only `application` reaches the path on Linux, where it is lowercased;
+    /// macOS joins all three with dots into a bundle id, and Windows nests
+    /// the application under the organization.
+    const IDENTITY: Identity = ("io.github", "eduardoverae", "evchat");
 
-    /// Identities this app has used, newest first. `discover` adopts the data
-    /// of the first one that still exists, so a chain of renames migrates in
-    /// one step instead of stranding anyone who skipped a release. The whole
-    /// triple is stored, not just the application name, because the
-    /// organization component decides the path on macOS too: changing it
-    /// later is the same kind of move and belongs in the same chain.
-    const PREVIOUS_IDENTITIES: &'static [Identity] = &[
-        ("me", "paolino", "fastsapp"),
-        ("me", "paolino", "fastwhatsapp"),
-    ];
+    /// Identities *this* app has used, newest first. `discover` adopts the
+    /// data of the first one that still exists, so a chain of renames
+    /// migrates in one step instead of stranding anyone who skipped a
+    /// release. The whole triple is stored, not just the application name,
+    /// because the organization component decides the path on macOS and
+    /// Windows too.
+    ///
+    /// Only identities evChat itself has published belong here. `adopt` moves
+    /// directories rather than copying them, so listing the upstream
+    /// FastsApp identity would make installing evChat steal a co-installed
+    /// FastsApp's session keys and unlink its phone. Inheriting a fork's
+    /// history is not the same as inheriting its data.
+    const PREVIOUS_IDENTITIES: &'static [Identity] = &[("me", "paolino", "evchat")];
 
     pub fn discover() -> Self {
         let dirs = match Self::of(Self::IDENTITY) {
@@ -198,12 +205,12 @@ mod tests {
     #[test]
     fn adopting_an_earlier_name_carries_the_data_over() {
         let root = scratch("adopt");
-        let old = AppDirs::under(&root.join("fastsapp"));
+        let old = AppDirs::under(&root.join("previous"));
         old.ensure().expect("old dirs");
         std::fs::write(old.session_db(), b"keys").expect("session");
         std::fs::write(old.settings_file(), b"{}").expect("settings");
 
-        let new = AppDirs::under(&root.join("evchat"));
+        let new = AppDirs::under(&root.join("current"));
         new.adopt(&old);
 
         assert_eq!(std::fs::read(new.session_db()).expect("moved keys"), b"keys");
@@ -216,11 +223,11 @@ mod tests {
     #[test]
     fn adopting_never_overwrites_existing_data() {
         let root = scratch("keep");
-        let old = AppDirs::under(&root.join("fastsapp"));
+        let old = AppDirs::under(&root.join("previous"));
         old.ensure().expect("old dirs");
         std::fs::write(old.session_db(), b"stale").expect("old session");
 
-        let new = AppDirs::under(&root.join("evchat"));
+        let new = AppDirs::under(&root.join("current"));
         new.ensure().expect("new dirs");
         std::fs::write(new.session_db(), b"current").expect("new session");
 
@@ -253,8 +260,23 @@ mod tests {
     fn the_rename_chain_is_ordered_newest_first() {
         assert_eq!(
             AppDirs::PREVIOUS_IDENTITIES,
-            &[("me", "paolino", "fastsapp"), ("me", "paolino", "fastwhatsapp")]
+            &[("me", "paolino", "evchat")]
         );
         assert!(!AppDirs::PREVIOUS_IDENTITIES.contains(&AppDirs::IDENTITY));
+    }
+
+    /// `adopt` moves directories instead of copying them, so an identity
+    /// belonging to another application must never appear in the chain:
+    /// installing evChat would take a co-installed FastsApp's session keys
+    /// and unlink its phone. Only names evChat itself has shipped under
+    /// belong here.
+    #[test]
+    fn the_chain_never_claims_another_application() {
+        for (_, _, application) in AppDirs::PREVIOUS_IDENTITIES {
+            assert_eq!(
+                *application, "evchat",
+                "{application} is another application's directory, not an earlier evChat one"
+            );
+        }
     }
 }

@@ -11,10 +11,11 @@ use std::time::Duration;
 /// Fixed high loopback port outside the ephemeral range.
 const INSTANCE_PORT: u16 = 47_119;
 
-/// Request and reply prefix used to identify the app. It stays
-/// `fastsapp:` so a running older build is still surfaced after an upgrade.
-const PREFIX: &str = "fastsapp:";
-const OK_REPLY: &str = "fastsapp:ok";
+/// Request and reply prefix used to identify the app.
+///
+/// Both ends are the same binary, so this only has to agree with itself.
+const PREFIX: &str = "evchat:";
+const OK_REPLY: &str = "evchat:ok";
 
 pub enum Outcome {
     /// This process owns the instance guard.
@@ -152,10 +153,10 @@ mod tests {
 
     #[test]
     fn only_our_own_show_is_understood() {
-        assert_eq!(parse("fastsapp:show\n"), Some(ControlCommand::Show));
-        assert_eq!(parse("fastsapp:show"), Some(ControlCommand::Show));
+        assert_eq!(parse("evchat:show\n"), Some(ControlCommand::Show));
+        assert_eq!(parse("evchat:show"), Some(ControlCommand::Show));
         assert_eq!(parse("GET / HTTP/1.1"), None);
-        assert_eq!(parse("fastsapp:frobnicate"), None);
+        assert_eq!(parse("evchat:frobnicate"), None);
         assert_eq!(parse(""), None);
     }
 
