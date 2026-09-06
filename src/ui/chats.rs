@@ -724,7 +724,17 @@ fn contact_row(app: &mut App, ui: &mut egui::Ui, contact: &Contact) {
     }
 }
 
+/// Dispatches to the archive row for the active skin. The row sits at the
+/// top of the chat list, so it has to match the rows beneath it: the tall
+/// WhatsApp row looks wrong above the Slack skin's compact ones.
 fn archive_row(app: &mut App, ui: &mut egui::Ui, count: usize) {
+    match app.settings.skin {
+        UiSkin::WhatsApp => archive_row_whatsapp(app, ui, count),
+        UiSkin::Slack => archive_row_slack(app, ui, count),
+    }
+}
+
+fn archive_row_whatsapp(app: &mut App, ui: &mut egui::Ui, count: usize) {
     let palette = app.palette.for_sidebar();
     let (rect, response) = ui.allocate_exact_size(
         vec2(ui.available_width(), theme::ROW_HEIGHT),
@@ -757,6 +767,47 @@ fn archive_row(app: &mut App, ui: &mut egui::Ui, count: usize) {
             (rect.left() + 76.0)..=rect.right(),
             rect.bottom() - 0.5,
             egui::Stroke::new(1.0, palette.outline),
+        );
+    }
+    if response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+    {
+        app.show_archived = true;
+    }
+}
+
+/// The archive row at the height and inset of a Slack chat row, so it reads
+/// as one more entry in the list rather than a banner above it. The glyph,
+/// label, and count line up with `slack_row` and `slack_section_header`.
+fn archive_row_slack(app: &mut App, ui: &mut egui::Ui, count: usize) {
+    let palette = app.palette.for_sidebar();
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(ui.available_width(), theme::ROW_HEIGHT_COMPACT),
+        Sense::click(),
+    );
+    if ui.is_rect_visible(rect) {
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, palette.surface_hover);
+        }
+        let icon_rect =
+            Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(13.0));
+        Icon::Archive
+            .image(palette.secondary, 13.0)
+            .paint_at(ui, icon_rect);
+        ui.painter().text(
+            pos2(rect.left() + 34.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            "Archived",
+            theme::regular(13.0),
+            palette.secondary,
+        );
+        ui.painter().text(
+            pos2(rect.right() - 14.0, rect.center().y),
+            egui::Align2::RIGHT_CENTER,
+            count.to_string(),
+            theme::regular(11.0),
+            palette.secondary,
         );
     }
     if response
