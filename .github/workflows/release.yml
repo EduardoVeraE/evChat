@@ -55,12 +55,12 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="fastsapp-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          name="evchat-${GITHUB_REF_NAME}-${{ matrix.target }}"
           mkdir -p "dist/$name"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "target/${{ matrix.target }}/release/fastsapp.exe" "dist/$name/"
+            cp "target/${{ matrix.target }}/release/evchat.exe" "dist/$name/"
           else
-            cp "target/${{ matrix.target }}/release/fastsapp" "dist/$name/"
+            cp "target/${{ matrix.target }}/release/evchat" "dist/$name/"
           fi
           cp README.md LICENSE "dist/$name/"
           if [ "${{ runner.os }}" = "Linux" ]; then
@@ -86,8 +86,8 @@ jobs:
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DVersion=$version" "/DArch=$arch" `
-            "/DBinary=$PWD\target\${{ matrix.target }}\release\fastsapp.exe" `
-            "/DOutputDir=$PWD\dist" packaging\windows\fastsapp.iss
+            "/DBinary=$PWD\target\${{ matrix.target }}\release\evchat.exe" `
+            "/DOutputDir=$PWD\dist" packaging\windows\evchat.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7
@@ -131,14 +131,14 @@ jobs:
         run: |
           mkdir -p universal
           lipo -create \
-            target/aarch64-apple-darwin/release/fastsapp \
-            target/x86_64-apple-darwin/release/fastsapp \
-            -output universal/fastsapp
+            target/aarch64-apple-darwin/release/evchat \
+            target/x86_64-apple-darwin/release/evchat \
+            -output universal/evchat
 
       - name: App bundle
         run: |
           version="${GITHUB_REF_NAME#v}"
-          bash packaging/macos/bundle.sh universal/fastsapp FastsApp.app "$version"
+          bash packaging/macos/bundle.sh universal/evchat evChat.app "$version"
 
       - name: Import signing certificate
         if: env.APPLE_CERTIFICATE_P12 != ''
@@ -157,24 +157,24 @@ jobs:
         if: env.APPLE_CERTIFICATE_P12 != ''
         run: |
           codesign --force --deep --options runtime --timestamp \
-            --sign "$APPLE_SIGNING_IDENTITY" FastsApp.app
+            --sign "$APPLE_SIGNING_IDENTITY" evChat.app
 
       - name: DMG
         run: |
-          name="fastsapp-${GITHUB_REF_NAME}-macos-universal"
+          name="evchat-${GITHUB_REF_NAME}-macos-universal"
           stage="$RUNNER_TEMP/dmg"
           mkdir -p "$stage"
-          cp -R FastsApp.app "$stage/"
+          cp -R evChat.app "$stage/"
           cp README.md LICENSE "$stage/"
           ln -s /Applications "$stage/Applications"
           mkdir -p dist
-          hdiutil create -volname FastsApp -srcfolder "$stage" -ov \
+          hdiutil create -volname evChat -srcfolder "$stage" -ov \
             -format UDZO "dist/$name.dmg"
 
       - name: Notarize
         if: env.APPLE_CERTIFICATE_P12 != ''
         run: |
-          name="fastsapp-${GITHUB_REF_NAME}-macos-universal"
+          name="evchat-${GITHUB_REF_NAME}-macos-universal"
           xcrun notarytool submit "dist/$name.dmg" --wait \
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD"
