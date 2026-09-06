@@ -49,6 +49,12 @@ pub struct Palette {
 /// the sidebar, via [`Palette::for_sidebar`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sidebar {
+    /// The surface the chat list is painted on. This is the skin's signature
+    /// color, which is why it lives here rather than in `Palette::panel`:
+    /// `panel` is generic chrome shared by the conversation header, the
+    /// composer, the banner, the title bar, and the settings page, none of
+    /// which sit behind the chat list.
+    pub panel: Color32,
     pub surface: Color32,
     pub surface_hover: Color32,
     pub surface_active: Color32,
@@ -125,7 +131,13 @@ impl Palette {
         Self {
             dark: true,
             window: Color32::from_rgb(0x1a, 0x1d, 0x21),
-            panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
+            // Chrome around the message pane: the conversation header, the
+            // composer, the banner, and the title bar. The aubergine belongs
+            // to the chat list alone (`Sidebar::slack`); painting this
+            // generic surface with it left dark message-pane text sitting on
+            // a saturated purple. It has to stay clear of `surface` too, or
+            // the composer's input field vanishes into the strip behind it.
+            panel: Color32::from_rgb(0x1a, 0x1d, 0x21),
             surface: Color32::from_rgb(0x22, 0x25, 0x28),
             // Neutral grey pair for the message pane, dialogs, and emoji
             // picker against the #1A1D21 window; the sidebar takes its
@@ -156,7 +168,10 @@ impl Palette {
         Self {
             dark: false,
             window: Color32::from_rgb(0xff, 0xff, 0xff),
-            panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
+            // Neutral chrome for the same reason as the dark skin above; the
+            // aubergine sidebar is identical in both themes, the chrome
+            // around it is not.
+            panel: Color32::from_rgb(0xff, 0xff, 0xff),
             surface: Color32::from_rgb(0xf8, 0xf8, 0xf8),
             // Neutral grey pair for the message pane, dialogs, and emoji
             // picker against the white window / #F8F8F8 surface; the sidebar
@@ -194,12 +209,13 @@ impl Palette {
     /// same thing everywhere — read receipts, link blue, danger, the popup
     /// overlay — are left alone.
     ///
-    /// `window` follows `panel` because the sidebar *is* the panel: a widget
-    /// that falls back to the window color would otherwise punch a
-    /// message-pane-colored hole in it.
+    /// `window` follows the sidebar's own panel because the sidebar *is*
+    /// that panel: a widget that falls back to the window color would
+    /// otherwise punch a message-pane-colored hole in it.
     pub fn for_sidebar(&self) -> Self {
         Self {
-            window: self.panel,
+            window: self.sidebar.panel,
+            panel: self.sidebar.panel,
             surface: self.sidebar.surface,
             surface_hover: self.sidebar.surface_hover,
             surface_active: self.sidebar.surface_active,
@@ -240,6 +256,7 @@ impl Sidebar {
     /// projection is a no-op for that skin.
     pub fn whatsapp_dark() -> Self {
         Self {
+            panel: Color32::from_rgb(0x11, 0x1b, 0x21),
             surface: Color32::from_rgb(0x20, 0x2c, 0x33),
             surface_hover: Color32::from_rgb(0x2a, 0x39, 0x42),
             surface_active: Color32::from_rgb(0x35, 0x44, 0x4d),
@@ -255,6 +272,7 @@ impl Sidebar {
 
     pub fn whatsapp_light() -> Self {
         Self {
+            panel: Color32::from_rgb(0xff, 0xff, 0xff),
             surface: Color32::from_rgb(0xf0, 0xf2, 0xf5),
             surface_hover: Color32::from_rgb(0xe6, 0xe9, 0xec),
             surface_active: Color32::from_rgb(0xd9, 0xdd, 0xe1),
@@ -273,6 +291,7 @@ impl Sidebar {
     /// panel, not against the window behind the message pane.
     pub fn slack() -> Self {
         Self {
+            panel: Color32::from_rgb(0x3f, 0x0e, 0x40),
             // Search field and other inset chrome: a lifted aubergine, so it
             // reads as recessed against #3F0E40 instead of as a dark hole.
             surface: Color32::from_rgb(0x52, 0x26, 0x53),
@@ -1035,6 +1054,42 @@ mod tests {
         );
     }
 
+    /// Inset chrome — the composer input, the search field — fills with
+    /// `surface` and sits on `panel`. If a skin ever gives those two the
+    /// same value the field stops being visible at all, which is exactly
+    /// what neutralizing the Slack chrome did on the first attempt.
+    #[test]
+    fn inset_fields_stay_visible_against_the_chrome_behind_them() {
+        for palette in [
+            Palette::dark(),
+            Palette::light(),
+            Palette::slack_dark(),
+            Palette::slack_light(),
+        ] {
+            assert_ne!(palette.surface, palette.panel);
+            let sidebar = palette.for_sidebar();
+            assert_ne!(sidebar.surface, sidebar.panel);
+        }
+    }
+
+    /// The chat list's signature color must not leak into the generic chrome
+    /// that shares `panel`: the conversation header, the composer, the
+    /// banner, the title bar, and the settings page all paint on it, and
+    /// none of them sit behind the chat list. WhatsApp uses one surface for
+    /// both, so its two values agree.
+    #[test]
+    fn only_the_chat_list_carries_the_skin_signature_color() {
+        for palette in [Palette::dark(), Palette::light()] {
+            assert_eq!(palette.sidebar.panel, palette.panel);
+        }
+        for palette in [Palette::slack_dark(), Palette::slack_light()] {
+            assert_ne!(
+                palette.sidebar.panel, palette.panel,
+                "the Slack aubergine escaped the chat list"
+            );
+        }
+    }
+
     /// Tokens that mean the same thing on any background must survive
     /// scoping untouched; the popup overlay in particular is drawn over the
     /// message pane even when opened from a sidebar row.
@@ -1052,8 +1107,8 @@ mod tests {
             assert_eq!(scoped.link, palette.link);
             assert_eq!(scoped.read, palette.read);
             assert_eq!(scoped.danger, palette.danger);
-            assert_eq!(scoped.panel, palette.panel);
-            assert_eq!(scoped.window, palette.panel);
+            assert_eq!(scoped.panel, palette.sidebar.panel);
+            assert_eq!(scoped.window, palette.sidebar.panel);
         }
     }
 
