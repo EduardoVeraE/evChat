@@ -29,6 +29,7 @@ use whatsapp_rust::wacore::history_sync::{HistorySyncStream, MAX_DECOMPRESSED};
 use whatsapp_rust::wacore::store::DevicePropsOverride;
 use whatsapp_rust::wacore_binary::jid::JidExt;
 use whatsapp_rust::waproto::buffa::Message as _;
+use whatsapp_rust::{AppStateResyncMode, WAPatchName};
 use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
 
 use super::{Command, Event, LinkStatus, Waker};
@@ -50,6 +51,8 @@ const PHONE_PATIENCE: Duration = Duration::from_secs(30);
 const PHONE_BATCH: i32 = 50;
 /// `HistorySync.sync_type` for on-demand history responses.
 const ON_DEMAND: i32 = 6;
+/// Marks that the one-off archive, pin, and mute snapshot has been asked for.
+const CHAT_STATE_SNAPSHOT: &str = "chat-state-snapshot";
 /// Maximum attachment-preview dimension.
 const THUMBNAIL_SIDE: u32 = 96;
 /// Sticker download batch size for the picker.
@@ -351,6 +354,45 @@ impl Worker {
             self.syncing = syncing;
             self.emit(Event::Syncing(syncing));
         }
+    }
+
+    /// Asks the server for the app-state collections that carry archive, pin,
+    /// and mute, so the sidebar reflects what the phone actually shows.
+    ///
+    /// whatsapp-rust arms its own app-state bootstrap at pairing and nothing
+    /// retries a collection that never landed, so a link whose `regular_low`
+    /// and `regular_high` syncs did not complete stays without archive, pin,
+    /// and mute state for as long as it lives — every archived chat sitting in
+    /// the main list, with no Archived row to move it out of. Asking on each
+    /// connect is what repairs that, and keeps a chat archived from another
+    /// device in step afterwards.
+    fn resync_chat_state(&mut self) {
+        let Some(client) = self.client.clone() else {
+            return;
+        };
+        // A snapshot rebuilds a collection that is wrong rather than merely
+        // behind, which is what a link made before this repair existed has:
+        // incremental patches would ask from a version the server considers
+        // current and rightly return nothing. Asked once, since a snapshot on
+        // every connect refetches both collections in full.
+        let mode = match self.archive.meta(CHAT_STATE_SNAPSHOT) {
+            Ok(Some(_)) => AppStateResyncMode::Incremental,
+            _ => AppStateResyncMode::Snapshot,
+        };
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            let collections = [WAPatchName::RegularLow, WAPatchName::RegularHigh];
+            match client.resync_app_state(collections, mode).await {
+                Ok(report) if report.all_synced() => {
+                    let _ = commands.send(Command::ChatStateResynced);
+                }
+                Ok(report) => log::warn!(
+                    "chat state only partly resynced, still stale: {:?}",
+                    report.unsynced().collect::<Vec<_>>()
+                ),
+                Err(error) => log::warn!("chat state not resynced: {error}"),
+            }
+        });
     }
 
     fn unlinked(&self) -> LinkStatus {
@@ -903,6 +945,7 @@ impl Worker {
                 self.remember_identity(pn, lid, name);
                 self.set_status(LinkStatus::Connected);
                 self.retry_avatars();
+                self.resync_chat_state();
                 if let Some(client) = self.client.clone() {
                     let me = self.me_pn.clone().and_then(|pn| Self::jid_of(&pn));
                     let commands = self.commands.clone();
@@ -2068,6 +2111,10 @@ impl Worker {
             }
             Command::ReceiptsPrivacy { disabled } => {
                 self.emit(Event::ReceiptsPrivacy { disabled });
+            }
+            Command::ChatStateResynced => {
+                let _ = self.archive.set_meta(CHAT_STATE_SNAPSHOT, "done");
+                self.emit_chats();
             }
             Command::CheckForUpdates => {
                 let events = self.events.clone();

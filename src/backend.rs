@@ -301,6 +301,9 @@ pub enum Command {
     ReceiptsPrivacy {
         disabled: bool,
     },
+    /// Internal: the one-time archive, pin, and mute snapshot completed, so
+    /// later connections can settle for incremental patches.
+    ChatStateResynced,
     /// Ask GitHub whether a newer release exists.
     CheckForUpdates,
 }

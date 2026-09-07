@@ -214,16 +214,20 @@ impl Archive {
     }
 
     /// Creates a chat or replaces a phone-number title with a better name.
+    ///
+    /// `archived`, `pinned`, and `muted_until` seed a new row but are left
+    /// alone on an existing one. App state (the `archive`, `pin_v1`, and
+    /// `mute` mutations) is the authority for those three, and history sync
+    /// carries them only sporadically: overwriting here let a later history
+    /// chunk quietly undo a state the phone had already reported, which is
+    /// how archived chats ended up back in the main list.
     pub fn upsert_chat(&self, chat: &Chat) -> Result<()> {
         self.connection.execute(
             "INSERT INTO chats (id, name, kind, last_activity, unread, archived, pinned, muted_until)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
-                last_activity = MAX(last_activity, excluded.last_activity),
-                archived = excluded.archived,
-                pinned = excluded.pinned,
-                muted_until = excluded.muted_until",
+                last_activity = MAX(last_activity, excluded.last_activity)",
             params![
                 chat.id,
                 chat.name,
@@ -275,26 +279,35 @@ impl Archive {
         Ok(())
     }
 
+    /// Records chat state that arrived from app state sync.
+    ///
+    /// These three insert the row when it is missing rather than updating in
+    /// place. App state and history sync race on a fresh link, and app state
+    /// usually wins: a plain UPDATE then matched no row, changed nothing, and
+    /// reported success, so the phone's archive and pin state was silently
+    /// dropped and never asked for again. The provisional row carries the id
+    /// as its name until history sync supplies the real one.
     pub fn set_archived(&self, id: &str, archived: bool) -> Result<()> {
-        self.connection.execute(
-            "UPDATE chats SET archived = ?2 WHERE id = ?1",
-            params![id, archived],
-        )?;
-        Ok(())
+        self.set_chat_state("archived", id, archived)
     }
 
     pub fn set_pinned(&self, id: &str, pinned: bool) -> Result<()> {
-        self.connection.execute(
-            "UPDATE chats SET pinned = ?2 WHERE id = ?1",
-            params![id, pinned],
-        )?;
-        Ok(())
+        self.set_chat_state("pinned", id, pinned)
     }
 
     pub fn set_muted(&self, id: &str, until: Option<i64>) -> Result<()> {
+        self.set_chat_state("muted_until", id, until)
+    }
+
+    /// Upserts one app-state-owned column. `column` is a fixed literal from
+    /// the three callers above, never caller input.
+    fn set_chat_state(&self, column: &str, id: &str, value: impl rusqlite::ToSql) -> Result<()> {
         self.connection.execute(
-            "UPDATE chats SET muted_until = ?2 WHERE id = ?1",
-            params![id, until],
+            &format!(
+                "INSERT INTO chats (id, name, kind, {column}) VALUES (?1, ?1, ?2, ?3)
+                 ON CONFLICT(id) DO UPDATE SET {column} = excluded.{column}"
+            ),
+            params![id, kind_name(ChatKind::from_id(id)), value],
         )?;
         Ok(())
     }
@@ -1476,6 +1489,76 @@ mod tests {
             .insert_message(&message(chat, "m1", 100, false), None)
             .expect("insert");
         assert_eq!(archive.raw(chat, "m1").expect("raw"), Some(vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn app_state_chat_flags_survive_a_later_history_chunk() {
+        let archive = Archive::in_memory().expect("opens");
+        archive
+            .ensure_chat("1@s.whatsapp.net", "Ada")
+            .expect("chat");
+        archive.set_archived("1@s.whatsapp.net", true).expect("set");
+        archive.set_pinned("1@s.whatsapp.net", true).expect("set");
+        archive
+            .set_muted("1@s.whatsapp.net", Some(99))
+            .expect("set");
+        // History sync carries these three only sporadically and reported
+        // them as cleared here. App state owns them, so the upsert must
+        // refresh the name and leave the state alone.
+        let mut chat = Chat::new("1@s.whatsapp.net".into(), "Ada Lovelace".into());
+        chat.last_activity = 42;
+        archive.upsert_chat(&chat).expect("upsert");
+        let stored = archive
+            .chat("1@s.whatsapp.net")
+            .expect("read")
+            .expect("row");
+        assert_eq!(stored.name, "Ada Lovelace", "the better name still lands");
+        assert_eq!(stored.last_activity, 42);
+        assert!(stored.archived, "the archive state was not clobbered");
+        assert!(stored.pinned);
+        assert_eq!(stored.muted_until, Some(99));
+    }
+
+    #[test]
+    fn app_state_arriving_before_the_chat_exists_is_kept() {
+        let archive = Archive::in_memory().expect("opens");
+        // App state usually beats history sync on a fresh link. A plain
+        // UPDATE matched no row and dropped the phone's archive state.
+        archive.set_archived("2@s.whatsapp.net", true).expect("set");
+        let stored = archive
+            .chat("2@s.whatsapp.net")
+            .expect("read")
+            .expect("row");
+        assert!(stored.archived);
+        let mut chat = Chat::new("2@s.whatsapp.net".into(), "Grace".into());
+        chat.last_activity = 7;
+        archive.upsert_chat(&chat).expect("upsert");
+        let stored = archive
+            .chat("2@s.whatsapp.net")
+            .expect("read")
+            .expect("row");
+        assert_eq!(
+            stored.name, "Grace",
+            "history sync names the provisional row"
+        );
+        assert!(stored.archived, "and does not undo the archive state");
+    }
+
+    #[test]
+    fn unarchiving_clears_the_flag() {
+        let archive = Archive::in_memory().expect("opens");
+        archive
+            .ensure_chat("3@s.whatsapp.net", "Alan")
+            .expect("chat");
+        archive.set_archived("3@s.whatsapp.net", true).expect("set");
+        archive
+            .set_archived("3@s.whatsapp.net", false)
+            .expect("set");
+        let stored = archive
+            .chat("3@s.whatsapp.net")
+            .expect("read")
+            .expect("row");
+        assert!(!stored.archived);
     }
 }
 
