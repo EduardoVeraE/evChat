@@ -16,20 +16,19 @@ fn packaging(file: &str) -> String {
 
 #[test]
 fn the_bundle_carries_the_agent_that_starts_in_the_tray() {
-    // The identifier from before the rename, which the linked device and the
-    // keychain entries still go by.
-    let id = "me.paolino.fastsapp";
-    assert!(packaging("Info.plist").contains(&format!("<string>{id}</string>")));
+    // bundle.sh renders the templates with the product's installed identity.
+    let id = zapfast::product::APP_ID;
+    assert!(packaging("Info.plist").contains("<string>__APP_ID__</string>"));
     assert_eq!(
-        packaging("autostart.plist"),
+        packaging("autostart.plist").replace("__APP_ID__", id),
         fastframe_autostart::macos_agent_plist(id, fastframe_autostart::START_HIDDEN),
-        "the committed agent is the one the crate expects"
+        "the rendered agent is the one the crate expects"
     );
     let bundle = packaging("bundle.sh");
-    assert!(bundle.contains(&format!("identifier={id}\n")));
+    assert!(bundle.contains(r#"-e "s|__APP_ID__|$EVCHAT_APP_ID|g""#));
     assert!(
         bundle.contains(
-            r#""$here/autostart.plist" "$app/Contents/Library/LaunchAgents/$identifier.autostart.plist""#
+            r#"render "$here/autostart.plist" > "$app/Contents/Library/LaunchAgents/$EVCHAT_APP_ID.autostart.plist""#
         ),
         "bundle.sh copies it where SMAppService looks: {}",
         fastframe_autostart::macos_agent_plist_name(id)

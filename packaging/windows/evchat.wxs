@@ -1,0 +1,86 @@
+<!-- Local per-user MSI. Never take over an upstream or historical installer. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="$(ProductName)" Manufacturer="Eduardo Vera" Version="$(Version)"
+           UpgradeCode="{D7B62C2B-3CF8-406C-AAD2-DAACECD07AD7}" Scope="perUser" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="EvchatIcon" SourceFile="$(sys.SOURCEFILEDIR)zapfast.ico" />
+    <Property Id="ARPPRODUCTICON" Value="EvchatIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="$(Repository)" />
+    <Property Id="ARPCOMMENTS" Value="Based on ZapFast © 2026 Carmine Paolino. Not affiliated with WhatsApp or Meta." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="$(Slug)" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="EvchatMenuFolder" Name="$(Slug)" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="Payload" Directory="INSTALLFOLDER">
+      <Component Id="Program" Guid="{34B2DA31-F20D-4D85-9FD0-8089BB480AD2}">
+        <File Id="EvchatExe" Name="$(Slug).exe" Source="$(Binary)" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)"
+          Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+      </Component>
+      <Component Id="Notices" Guid="{9178111A-EEEC-48D5-B2B2-3EA72D352C2A}">
+        <File Source="$(Repo)\LICENSE" KeyPath="no" />
+        <File Source="$(Repo)\THIRD-PARTY-NOTICES.md" KeyPath="no" />
+        <File Source="$(Repo)\assets\fonts\Inter-LICENSE.txt" KeyPath="no" />
+        <File Source="$(Repo)\assets\fonts\NotoColorEmoji-LICENSE.txt" KeyPath="no" />
+        <File Name="Icons-LICENSE.txt" Source="$(Repo)\assets\icons\LICENSE.txt" KeyPath="no" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)"
+          Name="Notices" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <!-- Offer these schemes to Windows without changing their defaults
+           or writing into any other program's protocol class. -->
+      <Component Id="LinkCapabilities" Guid="{DFF4B7BF-EAD3-4109-930B-D8C482B6B6E7}">
+        <RegistryValue Root="HKCU" Key="Software\RegisteredApplications"
+          Name="$(AppId)" Type="string" Value="Software\$(AppId)\Capabilities" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)\Capabilities"
+          Name="ApplicationName" Type="string" Value="$(ProductName)" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)\Capabilities"
+          Name="ApplicationDescription" Type="string" Value="A native WhatsApp client" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)\Capabilities\URLAssociations"
+          Name="whatsapp" Type="string" Value="$(AppId).Link" />
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)\Capabilities\URLAssociations"
+          Name="wa" Type="string" Value="$(AppId).Link" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\$(AppId).Link"
+          Type="string" Value="$(ProductName) link" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\$(AppId).Link"
+          Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\$(AppId).Link\shell\open\command"
+          Type="string" Value="&quot;[#EvchatExe]&quot; &quot;%1&quot;" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="Shortcuts" Directory="EvchatMenuFolder">
+      <Component Id="StartMenu" Guid="{76E32FE9-9FCB-4C42-B87E-A964B9810359}">
+        <Shortcut Id="EvchatShortcut" Name="$(ProductName)" Target="[#EvchatExe]"
+                  WorkingDirectory="INSTALLFOLDER" Icon="EvchatIcon">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(AppId)" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\$(AppId)"
+          Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveMenuFolder" On="uninstall" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="$(ProductName)" AllowAbsent="no">
+      <ComponentGroupRef Id="Payload" />
+      <ComponentGroupRef Id="Shortcuts" />
+    </Feature>
+
+    <util:CloseApplication Id="EvchatRunning" Target="$(Slug).exe"
+      Property="EVCHATRUNNING" RebootPrompt="no" />
+    <CustomAction Id="RefuseWhileRunning" Error="$(ProductName) is running. Quit it, then try again." />
+    <InstallExecuteSequence>
+      <Custom Action="RefuseWhileRunning" After="Wix4CloseApplications_$(sys.BUILDARCHSHORT)"
+        Condition="EVCHATRUNNING" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

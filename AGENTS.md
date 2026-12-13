@@ -4,6 +4,52 @@ ZapFast is a small native WhatsApp client: Rust, egui, and the
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) library for the
 protocol. These notes are for coding agents and new contributors.
 
+## evChat downstream
+
+This repository is evChat: ZapFast with a short series of downstream commits,
+rebased onto each ZapFast release tag. Everything below this section is
+ZapFast's own guide and still applies, except where this section says so.
+
+- `feat(ui): add optional Slack chat sidebar`: **Settings > Appearance > Chat
+  sidebar**. The WhatsApp layout stays the default. The Slack presentation
+  lives in `src/ui/chats/slack.rs`; `src/ui/chats.rs` and `src/ui/keys.rs`
+  only branch into it.
+- `feat: ship the app as evChat with its own installation identity`:
+  `product.env` holds the display name (`EVCHAT_NAME`, safe to change) and the
+  installation identity (`EVCHAT_SLUG`, `EVCHAT_APP_ID`). Never change the
+  identity: it names the profile, the keyring entries and the instance slot,
+  so changing it means a new profile and linking the phone again.
+- `chore: track work in Beads`: the tracker configuration and the section at
+  the end of this file.
+
+Rules for downstream work:
+
+- Change presentation or identity only. ZapFast's behaviour, backend,
+  protocol and storage stay as upstream ships them; fixes to them go upstream.
+- Keep the series small. Do not rename "ZapFast" across code or catalogs:
+  `i18n::gettext` puts the product name into translated copy.
+- The app adopts no other profile (earlier evChat, FastsApp, ZapFast),
+  answers no legacy instance port, and has no in-app updater until evChat
+  owns a signed release feed.
+- Upstream's release, packaging and Pages workflows sit inactive in
+  `.github/upstream-workflows/`. **Branches**, **Releasing**, the AUR,
+  zapfast.rocks and `crmne` repositories below describe upstream, not evChat.
+  Local packages are described in `packaging/README.md`.
+- The license is upstream's MIT. Keep its copyright notice and
+  `THIRD-PARTY-NOTICES.md`.
+
+To move to a new ZapFast release, rebase the series and compare it:
+
+```sh
+git fetch upstream --tags
+git rebase --onto vNEW vOLD main
+git range-diff vOLD..ORIG_HEAD vNEW..HEAD
+```
+
+When upstream changed a workflow evChat moved out of `.github/workflows/`,
+resolve the conflict with `git rm` on that path. Then run the checks in
+**Definition of done**.
+
 ## Product boundaries
 
 - Keep it a small native client. No browser engine, no telemetry, no

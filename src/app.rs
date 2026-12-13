@@ -887,7 +887,6 @@ pub struct App {
     events_hidden: bool,
     /// A newer release than this build, once GitHub has said so.
     pub update: Option<crate::updates::Release>,
-    last_update_check: Option<Instant>,
     pub show_update: bool,
     pub update_download: crate::updates::DownloadState,
     pub update_support: Option<Result<crate::updates::Installation, String>>,
@@ -1436,8 +1435,8 @@ fn tray_config(lockable: bool, locale: crate::i18n::Locale) -> fastframe_tray::C
     use crate::i18n::gettext;
     use fastframe_tray::MenuItem;
     fastframe_tray::Config {
-        id: "zapfast",
-        title: "ZapFast".into(),
+        id: crate::product::SLUG,
+        title: crate::product::NAME.into(),
         icon: crate::util::app_icon_rgba,
         template_icon: Some(crate::util::tray_template_rgba),
         // The icon changes with the unread count, which a host that has the
@@ -1541,9 +1540,7 @@ impl App {
         let mut app = Self::with_accounts(dirs, settings, roster, accounts, active, waker.clone());
         app.pauses_media = true;
         app.call_tones = crate::call_tones::Tones::new(true);
-        app.badge = Some(crate::notify::Badge::new(fastframe_desktop::desktop_entry(
-            "zapfast",
-        )));
+        app.badge = Some(crate::notify::Badge::new(crate::product::APP_ID.to_owned()));
         app.custom_themes
             .enable_desktop_themes(crate::theme::DESKTOP_THEMES);
         app.load_custom_themes();
@@ -1852,7 +1849,6 @@ impl App {
             deferred_account_actions: Vec::new(),
             events_hidden: false,
             update: None,
-            last_update_check: None,
             show_update: false,
             update_download: Default::default(),
             update_support: None,
@@ -5584,7 +5580,6 @@ impl App {
             Event::UpdateSupport(result) => {
                 self.update_support = Some(result);
                 self.update_inspecting = false;
-                self.maybe_download_update();
             }
             Event::UpdateProgress { received, total } => {
                 self.update_download =
@@ -7795,16 +7790,6 @@ impl App {
         self.toasts.retain(|toast| {
             toast.kind == ToastKind::Error || toast.created.elapsed() < INFO_TOAST_LIFETIME
         });
-        if self.settings.check_for_updates
-            && !self.backend.is_offline()
-            && self
-                .last_update_check
-                .is_none_or(|at| at.elapsed() >= crate::updates::CHECK_INTERVAL)
-        {
-            self.last_update_check = Some(now);
-            self.backend.send(Command::CheckForUpdates);
-        }
-        self.maybe_download_update();
         if self.settings_dirty && self.last_settings_save.elapsed() > SETTINGS_SAVE_DELAY {
             self.save_settings();
         }
@@ -7848,20 +7833,6 @@ impl App {
         if self.update_support.is_none() && !self.update_inspecting {
             self.update_inspecting = true;
             self.backend.send(Command::InspectUpdate);
-        }
-    }
-
-    fn maybe_download_update(&mut self) {
-        if !self.settings.check_for_updates
-            || !self.settings.download_updates_automatically
-            || self.update.is_none()
-            || !matches!(self.update_download, crate::updates::DownloadState::Idle)
-        {
-            return;
-        }
-        self.inspect_update();
-        if matches!(self.update_support, Some(Ok(_))) {
-            self.download_update();
         }
     }
 
@@ -21262,9 +21233,15 @@ mod tests {
             assert_eq!(
                 super::tray_config(lockable, crate::i18n::Locale::default()).menu,
                 [
-                    fastframe_tray::MenuItem::action(super::TRAY_SHOW, "Show or hide ZapFast"),
-                    fastframe_tray::MenuItem::action(super::TRAY_LOCK, "Lock ZapFast")
-                        .visible(lockable),
+                    fastframe_tray::MenuItem::action(
+                        super::TRAY_SHOW,
+                        format!("Show or hide {}", crate::product::NAME),
+                    ),
+                    fastframe_tray::MenuItem::action(
+                        super::TRAY_LOCK,
+                        format!("Lock {}", crate::product::NAME),
+                    )
+                    .visible(lockable),
                     fastframe_tray::MenuItem::Separator,
                     fastframe_tray::MenuItem::action(super::TRAY_QUIT, "Quit"),
                 ]
@@ -21421,36 +21398,29 @@ mod tests {
     }
 
     #[test]
-    fn automatic_updates_require_opt_in_and_explicit_restart() {
+    fn ticking_does_not_schedule_updates_even_with_old_opt_ins() {
         use crate::updates::{DownloadState, Installation, Kind, Prepared};
         let mut app = app();
         let ctx = egui::Context::default();
         app.update = Some(crate::updates::Release {
             version: "99.0.0".into(),
-            url: "https://github.com/crmne/zapfast/releases/latest".into(),
+            url: "https://example.invalid/releases/latest".into(),
             published_at: None,
         });
-        app.update_support = Some(Err("Use your package manager".into()));
+        app.settings.check_for_updates = true;
         app.settings.download_updates_automatically = true;
-        app.maybe_download_update();
+        app.tick(&ctx);
         assert!(matches!(app.update_download, DownloadState::Idle));
         let installation = Installation {
-            executable: PathBuf::from("/fixture/zapfast"),
+            executable: PathBuf::from("/fixture/evchat-desktop"),
             kind: Kind::Portable,
         };
         app.update_support = Some(Ok(installation.clone()));
-        app.settings.download_updates_automatically = false;
-        app.maybe_download_update();
+        app.tick(&ctx);
         assert!(matches!(app.update_download, DownloadState::Idle));
-        app.settings.download_updates_automatically = true;
-        app.maybe_download_update();
-        assert!(matches!(
-            app.update_download,
-            DownloadState::Downloading { .. }
-        ));
         app.update_download =
             DownloadState::Ready(Box::new(Prepared::sample(installation, "99.0.0")));
-        app.maybe_download_update();
+        app.tick(&ctx);
         assert!(matches!(app.update_download, DownloadState::Ready(_)));
         assert!(!app.quit_requested);
         app.apply(Action::InstallUpdate, &ctx);
@@ -29996,7 +29966,7 @@ mod app_lock_tests {
         app.lock_app();
         app.maybe_notify(CHAT, &message);
         let shown = app.notifications.shown.last().unwrap();
-        assert_eq!(shown.title, "ZapFast");
+        assert_eq!(shown.title, crate::product::NAME);
         assert_eq!(shown.body, "New message");
         assert_eq!(shown.picture, None);
         assert_eq!(
@@ -30030,7 +30000,7 @@ mod app_lock_tests {
         app.settings.notification_content = false;
         app.maybe_notify(CHAT, &message);
         let shown = app.notifications.shown.last().unwrap().clone();
-        assert_eq!(shown.title, "ZapFast");
+        assert_eq!(shown.title, crate::product::NAME);
         assert_eq!(shown.body, "New message");
         assert_eq!(shown.picture, None);
         assert_eq!(shown.sound, app.settings.message_sound);

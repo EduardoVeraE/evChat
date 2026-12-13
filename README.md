@@ -1,32 +1,29 @@
 <p align="center">
-  <img src="docs/assets/images/logo.svg" alt="ZapFast logo" width="88" height="88">
+  <img src="docs/assets/images/logo.svg" alt="" width="88" height="88">
 </p>
 
-<h1 align="center">ZapFast</h1>
+<h1 align="center">evChat</h1>
 
 <p align="center"><strong>WhatsApp, native and fast.</strong><br>A lightweight WhatsApp app for Linux, macOS, and Windows.</p>
 
 <p align="center">
-  <a href="https://zapfast.rocks/download/"><strong>Download</strong></a> ·
-  <a href="https://zapfast.rocks/getting-started/">Getting started</a> ·
-  <a href="https://zapfast.rocks/using-zapfast/">User guide</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#install"><strong>Build locally</strong></a> ·
+  <a href="https://zapfast.rocks/using-zapfast/">Upstream user guide</a>
 </p>
 
 <p align="center">
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Built_with-Rust-00a884" alt="Built with Rust"></a>
-  <a href="https://zapfast.rocks/download/"><img src="https://img.shields.io/badge/Linux_%C2%B7_macOS_%C2%B7_Windows-24292f" alt="Linux, macOS, and Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-00a884" alt="MIT license"></a>
 </p>
 
-ZapFast is a WhatsApp client written in Rust with
+evChat is a fork of [ZapFast](https://github.com/crmne/zapfast), a WhatsApp client written in Rust with
 [egui](https://www.egui.rs) and [fastframe](https://fastframe.dev), the
 framework behind a family of native desktop apps. It links to your phone as a
 companion device through
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) and has no browser
-engine. In our Linux test it opens in under a second and uses about 200 MB of
-idle RAM, against 1.13 GB for WhatsApp Web.
-[See the measurements](https://zapfast.rocks/benchmarks/).
+engine. In **Settings → Appearance → Chat sidebar**, choose the WhatsApp
+or Slack layout independently of themes, fonts, and wallpapers. Both layouts
+use the same evChat installation and linked accounts.
 
 The interface is available in English, Chinese (Simplified and Traditional),
 Dutch, French, German, Indonesian, Italian, Javanese, Polish, Portuguese
@@ -60,23 +57,26 @@ https://github.com/user-attachments/assets/2bf86b54-45fc-4add-8de7-c426c3cdad9b
 
 ## Install
 
-On Linux and macOS, run:
+Build on the target platform:
 
 ```sh
-curl -fsSL https://zapfast.rocks/install | sh
+cargo build --release --locked
 ```
 
-On Linux it adds Plenty's signed package repository and installs ZapFast,
-so it updates with your system; on a Mac it uses Homebrew. On Windows, run
-the installer from the [Download page](https://zapfast.rocks/download/#windows).
-If none of that fits, the Download page has
-[every other way to install](https://zapfast.rocks/download/#if-the-installer-doesnt-work),
-and [Getting started](https://zapfast.rocks/getting-started/) shows how to
-build from source.
+Cargo still names the build artifact `zapfast` (`zapfast.exe` on Windows).
+See [Local packaging](packaging/README.md) for the platform prerequisites and
+commands to stage it as evChat. This branch does not publish packages or check
+for, download, or install updates in the app. Replace it manually with a
+trusted evChat build; upstream package channels install ZapFast, not evChat.
+
+The first start uses a fresh profile. It does not look for or move previous
+evChat, ZapFast, FastsApp, or fastwhatsapp data, and it leaves their linked
+devices alone. Link this installation separately. Switching layouts or
+updating within this installation does not change the profile.
 
 ## Link your phone
 
-1. Open ZapFast. It shows a QR code.
+1. Open evChat. It shows a QR code.
 2. On your phone, open WhatsApp, then **Settings**, **Linked devices**,
    **Link a device**, and scan the code. Or click **Link with phone number**
    and enter the eight-character code on your phone.
@@ -84,25 +84,24 @@ build from source.
    scroll up.
 
 The link survives restarts, and your phone does not need to stay online to
-read what ZapFast has already stored. See
-[Getting started](https://zapfast.rocks/getting-started/) for the full
-walkthrough and [How it links](https://zapfast.rocks/how-it-links/) for the
-details.
+read what evChat has already stored. ZapFast's
+[linking guide](https://zapfast.rocks/how-it-links/) explains the shared behavior.
 
 ## Guides and help
 
-The complete guide lives at **[zapfast.rocks](https://zapfast.rocks/)**.
+The [upstream guide](https://zapfast.rocks/) covers shared features. Its
+installation, storage identity, and update instructions are not for evChat.
 
 | You want to… | Read |
 |---|---|
 | Know what ZapFast does and does not do yet | [What is ZapFast?](https://zapfast.rocks/what-is-zapfast/) |
-| Link your phone or build from source | [Getting started](https://zapfast.rocks/getting-started/) |
+| Build and package evChat | [Local packaging](packaging/README.md) |
 | Learn messages, stickers, polls, and shortcuts | [Using ZapFast](https://zapfast.rocks/using-zapfast/) |
-| Find settings, stored files, encryption, the app lock, and updates | [Settings and files](https://zapfast.rocks/settings-and-files/) |
+| Find evChat's profile and app identity | [Local packaging](packaging/README.md#identity-and-coexistence) |
 | Make your own theme | [Making a theme](https://zapfast.rocks/themes/) |
 | Understand what stays on this computer | [How it links](https://zapfast.rocks/how-it-links/) |
 | Understand account risk | [Account safety](https://zapfast.rocks/what-is-zapfast/#account-safety) |
-| Report a bug or propose a feature | Read [Contributing](CONTRIBUTING.md), then use the [issue forms](https://github.com/crmne/zapfast/issues/new/choose). |
+| Report an evChat bug | [evChat issues](https://github.com/EduardoVeraE/evChat/issues) |
 
 ## Contributing
 
@@ -115,9 +114,9 @@ cargo run --features demo -- --demo
 
 [AGENTS.md](AGENTS.md) describes the architecture, [DEMO.md](DEMO.md) the
 demo pages, screenshots, and recorded tours, and
-[PACKAGING.md](PACKAGING.md) releases and packages.
+[Local packaging](packaging/README.md) the evChat staging commands.
 
-Native notifications use Fastframe on Linux, macOS and Windows. ZapFast keeps
+Native notifications use Fastframe on Linux, macOS and Windows. evChat keeps
 its account/chat routing, privacy settings, notification limits and sound
 previews. Clicks open the announced message; reading a chat withdraws its
 tracked notifications. OS permissions and notification presentation still apply.
@@ -131,14 +130,15 @@ is ZapFast's sibling. Both are built on
 
 ## Acknowledgements
 
-ZapFast uses [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust),
+evChat retains work and artwork from ZapFast by Carmine Paolino and contributors.
+It uses [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust),
 [egui](https://www.egui.rs), [fastframe](https://fastframe.dev), the
 [Inter](https://rsms.me/inter/) typeface and Noto Color Emoji (OFL), and
 [Lucide](https://lucide.dev) icons (ISC), also used for the chat wallpaper
 doodles. The notification sounds are [Pidgin](https://pidgin.im)'s, under the
 GPL-2.0 (see `assets/sounds/`).
 
-ZapFast is an unofficial client and is not affiliated with WhatsApp or Meta.
+evChat is an unofficial client and is not affiliated with WhatsApp or Meta.
 Using an unofficial client may be against WhatsApp's terms of service and
 could get an account suspended. Use it at your own risk. WhatsApp is a
 trademark of WhatsApp LLC.

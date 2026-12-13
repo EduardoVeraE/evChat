@@ -1,4 +1,4 @@
-//! Where ZapFast keeps its files.
+//! Where this installation keeps its files. No prior profile is adopted.
 //!
 //! Configuration, session state, and caches use separate standard platform
 //! directories. Clearing a cache does not remove device keys.
@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 
 use crate::model::AccountId;
+use crate::product;
 
 #[derive(Clone, Debug)]
 pub struct AppDirs {
@@ -20,23 +21,23 @@ pub struct AppDirs {
 
 impl AppDirs {
     pub fn discover() -> Self {
-        match Self::of("zapfast") {
+        match Self::of("io.github", "eduardoverae", product::SLUG) {
             Some(dirs) => dirs,
             None => {
                 let fallback = std::env::current_dir().unwrap_or_default();
                 Self {
-                    config: fallback.join("zapfast-config"),
-                    state: fallback.join("zapfast-state"),
-                    cache: fallback.join("zapfast-cache"),
-                    runtime: fallback.join("zapfast-run"),
+                    config: fallback.join(concat!(env!("EVCHAT_SLUG"), "-config")),
+                    state: fallback.join(concat!(env!("EVCHAT_SLUG"), "-state")),
+                    cache: fallback.join(concat!(env!("EVCHAT_SLUG"), "-cache")),
+                    runtime: fallback.join(concat!(env!("EVCHAT_SLUG"), "-run")),
                 }
             }
         }
     }
 
     /// Standard platform directories for the app.
-    fn of(name: &str) -> Option<Self> {
-        let project = ProjectDirs::from("me", "paolino", name)?;
+    fn of(qualifier: &str, organization: &str, name: &str) -> Option<Self> {
+        let project = ProjectDirs::from(qualifier, organization, name)?;
         let state = project
             .state_dir()
             .map(|path| path.to_path_buf())
@@ -49,22 +50,7 @@ impl AppDirs {
         })
     }
 
-    /// Adopts earlier names, newest first, without replacing existing data.
-    /// Call only after acquiring the instance guard, and never for demo runs.
-    pub fn adopt_previous_names(&self) -> std::io::Result<()> {
-        for name in ["fastsapp", "fastwhatsapp"] {
-            if let Some(old) = Self::of(name) {
-                self.adopt(&old)?;
-            }
-            if let (Some(from), Some(to)) =
-                (eframe::storage_dir(name), eframe::storage_dir("zapfast"))
-            {
-                adopt_directory(&from, &to)?;
-            }
-        }
-        Ok(())
-    }
-
+    #[cfg(test)]
     fn adopt(&self, old: &Self) -> std::io::Result<()> {
         for (from, to) in [
             (&old.config, &self.config),
@@ -117,7 +103,7 @@ impl AppDirs {
         }
     }
 
-    /// Moves a single-account layout (databases at the root of the state
+    /// Test fixture for the upstream single-account move (databases at the root of the state
     /// directory) into `accounts/1/`.
     ///
     /// The archive is the only copy of the history, so nothing moves unless
@@ -132,13 +118,15 @@ impl AppDirs {
     /// the root are not a setup waiting to move: nothing here writes there,
     /// so a build from before 0.19 made them after the move (#620). Both stay
     /// as they are and the account folder is the one used.
-    pub fn adopt_single_account(&self) -> std::io::Result<()> {
+    #[cfg(test)]
+    fn adopt_single_account(&self) -> std::io::Result<()> {
         self.adopt_single_account_with(|from, to| {
             crate::archive::copy_archive_key(from, to)
                 .map_err(|error| std::io::Error::other(format!("{error:#}")))
         })
     }
 
+    #[cfg(test)]
     fn adopt_single_account_with(
         &self,
         copy_key: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
@@ -183,6 +171,7 @@ impl AppDirs {
         Ok(())
     }
 
+    #[cfg(test)]
     fn adopt_databases(
         &self,
         dest: &AccountDirs,
@@ -242,7 +231,7 @@ impl AppDirs {
 
     /// Current-run log, replaced at startup.
     pub fn log_file(&self) -> PathBuf {
-        self.state.join("zapfast.log")
+        self.state.join(concat!(env!("EVCHAT_SLUG"), ".log"))
     }
 
     /// Panic log written before process exit.
@@ -371,6 +360,7 @@ impl AccountDirs {
     }
 }
 
+#[cfg(test)]
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     if from.exists() && !to.try_exists()? {
         if let Some(parent) = to.parent() {
@@ -394,18 +384,12 @@ fn restrict_directory(_path: &Path) -> std::io::Result<()> {
 }
 
 /// Private directory for the instance lock and control channel. Uses
-/// `$XDG_RUNTIME_DIR` where there is one. Elsewhere the directory sits
-/// beside the state directory rather than inside it, because the state
-/// directory must not exist before an earlier name's data is adopted.
+/// `$XDG_RUNTIME_DIR` where there is one, otherwise beside the state directory.
 fn runtime_dir(project: &ProjectDirs, state: &Path) -> PathBuf {
-    // Flatpak gives each sandbox a private runtime directory and shares only
-    // this one between instances of the app.
-    #[cfg(target_os = "linux")]
-    if let (Some(runtime), Some(id)) = (
-        project.runtime_dir().and_then(Path::parent),
-        std::env::var_os("FLATPAK_ID"),
-    ) {
-        return runtime.join("app").join(id);
+    // The macOS Unix socket path has a small fixed limit. Use the user's
+    // temporary directory rather than the longer Application Support path.
+    if cfg!(target_os = "macos") {
+        return std::env::temp_dir().join(product::SLUG);
     }
     if let Some(runtime) = project.runtime_dir() {
         return runtime.to_path_buf();
@@ -417,6 +401,7 @@ fn runtime_dir(project: &ProjectDirs, state: &Path) -> PathBuf {
 
 /// Rename whole directories so SQLite databases travel with their WAL files.
 /// A failed move stops startup before empty replacement directories are made.
+#[cfg(test)]
 fn adopt_directory(from: &Path, to: &Path) -> std::io::Result<()> {
     if from.is_dir() && !to.try_exists()? {
         if let Some(parent) = to.parent() {
@@ -430,6 +415,28 @@ fn adopt_directory(from: &Path, to: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn product_profile_and_runtime_never_use_previous_names() {
+        let fork = AppDirs::discover();
+        for identity in [
+            ("me", "paolino", "fastwhatsapp"),
+            ("me", "paolino", "fastsapp"),
+            ("me", "paolino", "zapfast"),
+            ("me", "paolino", "evchat"),
+            ("io.github", "eduardoverae", "evchat"),
+        ] {
+            if let Some(old) = AppDirs::of(identity.0, identity.1, identity.2) {
+                assert_ne!(fork.config, old.config);
+                assert_ne!(fork.state, old.state);
+                assert_ne!(fork.cache, old.cache);
+                if !cfg!(target_os = "macos") {
+                    assert_ne!(fork.runtime, old.runtime);
+                }
+            }
+        }
+        assert!(fork.runtime.to_string_lossy().contains(product::SLUG));
+    }
 
     fn root(name: &str) -> PathBuf {
         let root =

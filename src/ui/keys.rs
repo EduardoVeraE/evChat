@@ -1391,7 +1391,10 @@ mod tests {
                 said.contains(&format!("\"{what}\"")),
                 "{what:?} is not said by its own literal"
             );
-            assert_eq!(does(english, what), *what);
+            assert_eq!(
+                does(english, what),
+                what.replace("ZapFast", crate::product::NAME)
+            );
         }
     }
 

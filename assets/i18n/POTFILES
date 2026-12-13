@@ -1,5 +1,6 @@
 src/mentions.rs
 src/macos.rs
+src/i18n.rs
 src/new_group.rs
 src/model.rs
 src/util.rs

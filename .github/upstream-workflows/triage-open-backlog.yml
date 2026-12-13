@@ -1,3 +1,4 @@
+# Inactive upstream reference. Do not enable for evChat.
 name: Triage open backlog
 
 on:

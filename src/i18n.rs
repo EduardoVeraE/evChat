@@ -5,10 +5,27 @@
 //! English is both the source language and the fallback for any untranslated
 //! message. Only languages with a catalog are offered.
 
-pub use fastframe_i18n::{gettext, ngettext, pgettext};
+pub use fastframe_i18n::{ngettext, pgettext};
 use serde::{Deserialize, Serialize};
 
 include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
+
+/// Keep the upstream catalog keys and translations without showing the
+/// upstream product name or its installed command in downstream UI copy.
+pub fn gettext(locale: Locale, source: &'static str) -> std::borrow::Cow<'static, str> {
+    let text = fastframe_i18n::gettext(locale, source);
+    if source.contains("ZapFast") && text.contains("ZapFast") {
+        text.replace("ZapFast", crate::product::NAME).into()
+    } else if source.contains("zapfast reload-themes") && text.contains("zapfast reload-themes") {
+        text.replace(
+            "zapfast reload-themes",
+            concat!(env!("EVCHAT_SLUG"), " reload-themes"),
+        )
+        .into()
+    } else {
+        text
+    }
+}
 
 /// The interface languages ZapFast knows about.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

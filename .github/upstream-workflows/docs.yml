@@ -1,3 +1,4 @@
+# Inactive upstream reference. Do not enable for evChat.
 name: Docs
 
 # The stable site at / is built from the newest release tag and /next/

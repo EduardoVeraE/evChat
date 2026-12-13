@@ -1,4 +1,8 @@
-# Packaging
+# Upstream ZapFast packaging reference
+
+This file documents the upstream distribution, not evChat. Use
+[Local evChat packaging](packaging/README.md) for this worktree. Do not run the
+publication, installation, or signing commands below for evChat.
 
 [`native-packages.yaml`](native-packages.yaml) is the packaging configuration:
 it pins the shared CLI and nFPM versions and declares Linux amd64/arm64 inputs,

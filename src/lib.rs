@@ -47,6 +47,7 @@ pub mod notify;
 pub mod opener;
 pub mod paths;
 pub mod privacy;
+pub mod product;
 pub mod proxy;
 pub mod qr;
 pub mod safety;

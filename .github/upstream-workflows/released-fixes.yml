@@ -1,3 +1,4 @@
+# Inactive upstream reference. Do not enable for evChat.
 name: Released fixes
 
 # Settles the open issues a release fixed. release.yml publishes releases

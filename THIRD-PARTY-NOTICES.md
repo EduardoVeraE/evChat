@@ -1,5 +1,10 @@
 # Third-party notices
 
+evChat is based on ZapFast by Carmine Paolino and contributors, and retains
+the upstream app artwork. See `LICENSE` for the project's MIT terms. The
+Inter, Noto Color Emoji and Lucide/Feather notices accompany the packaged app
+as `Inter-LICENSE.txt`, `NotoColorEmoji-LICENSE.txt` and `Icons-LICENSE.txt`.
+
 ## Pidgin notification sounds
 
 `assets/sounds/receive.wav` and `assets/sounds/alert.wav`, built into ZapFast,

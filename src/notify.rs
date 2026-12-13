@@ -463,7 +463,7 @@ impl<T: std::io::Read + std::io::Seek + Send + Sync> ReadSeek for T {}
 /// ("Type a message").
 pub fn locked_lines(locale: crate::i18n::Locale) -> (String, String) {
     (
-        "ZapFast".to_owned(),
+        crate::product::NAME.to_owned(),
         // Translators: the body of a notification that hides who wrote and
         // what: a message has arrived.
         crate::i18n::pgettext(locale, "notification", "New message").into_owned(),
@@ -499,22 +499,6 @@ pub fn lines(
     (title, body)
 }
 
-/// The bundle identifier packaging/macos gives the app.
-const MACOS_BUNDLE_ID: &str = "me.paolino.fastsapp";
-
-/// The identity notifications are sent under. macOS refuses a client whose
-/// identity is not the running bundle's before it asks for permission, so a
-/// mismatch leaves the app out of Notification Center: no banners, no sound,
-/// and no Dock badge. Elsewhere it is the app id the desktop entry and the
-/// Windows shortcuts use.
-fn notification_app_id() -> &'static str {
-    if cfg!(target_os = "macos") {
-        MACOS_BUNDLE_ID
-    } else {
-        "me.paolino.zapfast"
-    }
-}
-
 /// Fastframe owns the platform adapters and one bounded native worker. This
 /// thread only keeps ZapFast's account-scoped cancellation and click routing.
 #[expect(clippy::too_many_arguments)]
@@ -538,9 +522,9 @@ fn deliver(
     };
     let client = match CLIENT.get_or_init(|| {
         Client::new(
-            App::new(notification_app_id(), "ZapFast")
-                .desktop_entry("zapfast")
-                .icon("zapfast")
+            App::new(crate::product::APP_ID, crate::product::NAME)
+                .desktop_entry(crate::product::APP_ID)
+                .icon(crate::product::APP_ID)
                 // ZapFast's green, the theme's accent, behind the logo on
                 // Windows toasts, so Windows 11's dark theme leaves it as drawn.
                 .logo(
@@ -622,9 +606,9 @@ mod tests {
             .strip_prefix("<string>")
             .and_then(|rest| rest.split_once("</string>"))
             .map(|(value, _)| value);
-        assert_eq!(value, Some(super::MACOS_BUNDLE_ID));
-        #[cfg(target_os = "macos")]
-        assert_eq!(super::notification_app_id(), super::MACOS_BUNDLE_ID);
+        assert_eq!(value, Some("__APP_ID__"));
+        let script = include_str!("../packaging/macos/bundle.sh");
+        assert!(script.contains("__APP_ID__|$EVCHAT_APP_ID"));
     }
 
     #[test]
@@ -672,18 +656,10 @@ mod tests {
 
     #[test]
     fn the_windows_shortcut_uses_the_notification_identity() {
-        let installer = include_str!("../packaging/windows/zapfast.iss");
-        let shortcuts: Vec<_> = installer
-            .lines()
-            .filter(|line| {
-                line.starts_with("Name: \"{autoprograms}")
-                    || line.starts_with("Name: \"{autodesktop}")
-            })
-            .collect();
-        assert_eq!(shortcuts.len(), 2);
-        for shortcut in shortcuts {
-            assert!(shortcut.contains("AppUserModelID: \"me.paolino.zapfast\""));
-        }
+        let installer = include_str!("../packaging/windows/evchat.wxs");
+        let build = include_str!("../packaging/windows/build-evchat-msi.rb");
+        assert!(installer.contains(r#"Key="System.AppUserModel.ID" Value="$(AppId)""#));
+        assert!(build.contains(r#"AppId=#{product.fetch("EVCHAT_APP_ID")}"#));
     }
 
     /// Answering a call takes back its own notification and leaves a

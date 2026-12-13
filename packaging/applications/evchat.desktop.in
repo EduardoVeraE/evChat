@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=__PRODUCT_NAME__
+GenericName=WhatsApp Client
+Comment=A native WhatsApp client
+Exec=__SLUG__ %U
+Icon=__APP_ID__
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=whatsapp;chat;messaging;
+StartupWMClass=__APP_ID__
+MimeType=x-scheme-handler/whatsapp;x-scheme-handler/wa;
+SingleMainWindow=true
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit __PRODUCT_NAME__
+Exec=__SLUG__ quit
