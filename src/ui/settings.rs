@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::i18n::Locale;
 use crate::model::{Action, Dialog, Page};
 use crate::privacy::{PrivacyChoice, PrivacyKind};
-use crate::settings::{Settings, ThemeChoice, WallpaperColor};
+use crate::settings::{Settings, SidebarStyle, ThemeChoice, WallpaperColor};
 use crate::theme::{self, Icon, Palette};
 use crate::wallpaper;
 
@@ -387,6 +387,14 @@ fn sections(app: &App) -> Vec<Section> {
         Text::default()
     };
     appearance.row(translated(locale, "Theme"), detail, theme_picker);
+    appearance.row(
+        translated(locale, "Chat sidebar"),
+        translated(
+            locale,
+            "Choose the default WhatsApp layout or a compact Slack-style list.",
+        ),
+        sidebar_style_picker,
+    );
     appearance.row(
         translated(locale, "Font"),
         translated(
@@ -1219,7 +1227,26 @@ fn theme_picker(ui: &mut egui::Ui, app: &mut App) {
 /// The website's page on writing a theme.
 const THEMES_GUIDE: &str = "https://zapfast.rocks/themes/";
 
-/// The interface language menu.
+fn sidebar_style_picker(ui: &mut egui::Ui, app: &mut App) {
+    let selected = app.settings.sidebar_style;
+    let label = |style| match style {
+        SidebarStyle::WhatsApp => "WhatsApp",
+        SidebarStyle::Slack => "Slack",
+    };
+    let response = egui::ComboBox::from_id_salt("chat_sidebar_style")
+        .selected_text(label(selected))
+        .width(200.0_f32.min(ui.available_width()))
+        .show_ui(ui, |ui| {
+            for style in [SidebarStyle::WhatsApp, SidebarStyle::Slack] {
+                if theme_option(ui, &app.palette, label(style), selected == style) {
+                    app.actions.push(Action::SetSidebarStyle(style));
+                }
+            }
+        });
+    theme::reveal_focus(&response.response);
+}
+
+/// The interface font menu.
 fn font_picker(ui: &mut egui::Ui, app: &mut App) {
     use crate::settings::FontChoice;
     let palette = app.palette;

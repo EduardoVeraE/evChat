@@ -4,6 +4,7 @@ src/new_group.rs
 src/model.rs
 src/util.rs
 src/ui/chats.rs
+src/ui/chats/slack.rs
 src/ui/conversation.rs
 src/ui/dialogs.rs
 src/ui/locations.rs

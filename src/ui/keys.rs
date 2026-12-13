@@ -451,7 +451,7 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         let visible = if every {
             Vec::new()
         } else {
-            app.visible_chats()
+            super::chats::visible_in_order(app)
         };
         if !visible.is_empty() {
             let current = app

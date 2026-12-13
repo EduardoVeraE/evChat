@@ -138,6 +138,13 @@ name or description, in the interface language or in English.
   the window is opaque in the theme's colours; it turns translucent from
   the next window. On macOS, changing between an opaque and translucent
   theme replaces the window while keeping the current chat and connection.
+- **Chat sidebar**: **WhatsApp** is the default. **Slack** gives the main
+  Chats list a plum sidebar of compact rows that show only each chat's name,
+  in **Pinned**, **Channels** (groups and WhatsApp channels) and **Direct
+  messages** sections. Each section keeps the usual chat order, and
+  `Alt+Up`/`Alt+Down` follow the sections as drawn. Favorites and chat
+  actions stay the same. This does not change your conversation theme or
+  the layout of search, archived chats, or other destinations.
 - **Wallpaper**: WhatsApp's light and dark chat wallpaper colours, with or
   without doodles.
 - **Zoom**: interface scale, also `Ctrl+Plus`, `Ctrl+Minus` and `Ctrl+0`.

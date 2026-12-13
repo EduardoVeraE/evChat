@@ -10718,6 +10718,11 @@ impl App {
                 self.mark_settings_dirty();
                 self.apply_theme(ctx);
             }
+            Action::SetSidebarStyle(style) => {
+                self.settings.sidebar_style = style;
+                self.mark_settings_dirty();
+                ctx.request_repaint();
+            }
             Action::SetFont(choice) => {
                 self.settings.font = choice;
                 self.mark_settings_dirty();
@@ -23276,6 +23281,32 @@ mod tests {
         app.open_chat = None;
         app.tick_video(&ctx);
         assert!(app.video.message().is_none());
+    }
+
+    #[test]
+    fn switching_sidebar_style_saves_both_choices_without_changing_theme() {
+        use crate::settings::SidebarStyle;
+
+        let root = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(root.path());
+        dirs.ensure().unwrap();
+        let file = dirs.settings_file();
+        let settings = Settings {
+            theme: ThemeChoice::Light,
+            ..Settings::default()
+        };
+        let (mut app, _events) = App::headless(dirs, settings);
+        let ctx = egui::Context::default();
+        for style in [SidebarStyle::Slack, SidebarStyle::WhatsApp] {
+            app.apply(Action::SetSidebarStyle(style), &ctx);
+            assert_eq!(app.settings.sidebar_style, style);
+            assert!(app.settings_dirty);
+            app.save_settings();
+            assert!(app.files.flush(Duration::from_secs(10)));
+            let stored = Settings::load(&file);
+            assert_eq!(stored.sidebar_style, style);
+            assert_eq!(stored.theme, ThemeChoice::Light);
+        }
     }
 
     /// Choosing a font saves the choice and installs it at once.

@@ -11,9 +11,11 @@ use super::focus::{Stop, TabStop};
 use super::labels;
 use super::widgets;
 
+mod slack;
+
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     search_keyboard(app, ui);
-    let palette = app.palette;
+    let palette = slack::palette(app);
     let panel = egui::Panel::left("chats")
         .resizable(true)
         .default_size(app.settings.sidebar_width)
@@ -29,7 +31,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         if app.page == Page::Updates {
             ui.spacing_mut().item_spacing.y = 0.0;
         }
-        header(app, ui);
+        header(app, ui, &palette);
         body(app, ui);
     });
     let width = response.response.rect.width();
@@ -45,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 /// hold it beside a conversation. Opening a chat replaces it.
 pub fn full_show(app: &mut App, ui: &mut egui::Ui) {
     search_keyboard(app, ui);
-    let palette = app.palette;
+    let palette = slack::palette(app);
     super::rail::show(app, ui, false);
     egui::CentralPanel::default()
         .frame(Frame::new().fill(palette.panel).inner_margin(Margin::ZERO))
@@ -53,7 +55,7 @@ pub fn full_show(app: &mut App, ui: &mut egui::Ui) {
             egui::Panel::top("narrow-chat-header")
                 .show_separator_line(false)
                 .frame(Frame::NONE)
-                .show(ui, |ui| header(app, ui));
+                .show(ui, |ui| header(app, ui, &palette));
             super::banner(app, ui);
             body(app, ui);
         });
@@ -77,6 +79,18 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
 /// Enter leaves search and opens the reached chat ready for typing. A
 /// disabled list (beneath a narrow window's sliding chat) leaves the keys
 /// to the view coming in.
+/// The visible chats in the order the sidebar draws them, so Alt+Up/Down
+/// and Ctrl+1..9 walk the Slack sections as they appear.
+pub(crate) fn visible_in_order(app: &App) -> Vec<&Chat> {
+    let order = app.visible_chat_indices();
+    let order = if slack::active(app) {
+        slack::arrange(app, order).0
+    } else {
+        order
+    };
+    order.into_iter().map(|index| &app.chats[index]).collect()
+}
+
 fn search_keyboard(app: &mut App, ui: &egui::Ui) {
     let field = egui::Id::unique("chat-search");
     if !ui.is_enabled()
@@ -132,12 +146,11 @@ fn search_keyboard(app: &mut App, ui: &egui::Ui) {
     }
 }
 
-fn header(app: &mut App, ui: &mut egui::Ui) {
+fn header(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     if theme::macos_chrome(ui.ctx()) {
-        macos_header(app, ui);
+        macos_header(app, ui, palette);
         return;
     }
-    let palette = app.palette;
     // The same margins as the conversation header beside it, and a row as
     // tall as its own, so the two titles share a centre line. The right
     // margin matches the left, so the search field and the chips end where
@@ -260,7 +273,7 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(room.right);
-                        header_button_row(app, ui, &buttons, false);
+                        header_button_row(app, ui, palette, &buttons, false);
                     });
                 },
             );
@@ -272,7 +285,7 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
             // header beside it, and the rows start under it.
             if app.page != Page::Updates && !every_accounts_unread(app) {
                 ui.add_space(6.0);
-                search_and_filters(app, ui);
+                search_and_filters(app, ui, palette);
             }
         });
 }
@@ -326,8 +339,7 @@ fn new_call_header(app: &mut App, ui: &mut egui::Ui, title: f32, buttons: f32) {
 /// The search field under the header's first row, and the filter chips
 /// under it. The Calls tab searches its own list by name or number, and its
 /// chips pick every call or the missed ones.
-fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+fn search_and_filters(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     let width = ui.available_width();
     if app.page == Page::Communities {
         let mut text = app.communities_search.clone();
@@ -335,7 +347,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         widgets::search_field(
             ui,
             app.locale,
-            &palette,
+            palette,
             egui::Id::unique("communities-search"),
             &mut text,
             hint.as_ref(),
@@ -355,7 +367,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         let response = widgets::search_field(
             ui,
             app.locale,
-            &palette,
+            palette,
             egui::Id::unique(id),
             &mut text,
             hint.as_ref(),
@@ -375,16 +387,28 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         return;
     }
     let mut text = app.search.clone();
-    let response = widgets::search_field(
-        ui,
-        app.locale,
-        &palette,
-        egui::Id::unique("chat-search"),
-        &mut text,
-        crate::i18n::gettext(app.locale, "Search").as_ref(),
-        width,
-    )
-    .tab_stop(Stop::Search);
+    let mut draw_search = |ui: &mut egui::Ui| {
+        widgets::search_field(
+            ui,
+            app.locale,
+            palette,
+            egui::Id::unique("chat-search"),
+            &mut text,
+            crate::i18n::gettext(app.locale, "Search").as_ref(),
+            width,
+        )
+        .tab_stop(Stop::Search)
+    };
+    let response = if slack::active(app) {
+        ui.scope(|ui| {
+            // TextEdit gets its hint color from the style, not the hint text.
+            ui.style_mut().visuals.weak_text_color = Some(palette.dim);
+            draw_search(ui)
+        })
+        .inner
+    } else {
+        draw_search(ui)
+    };
     if text != app.search {
         app.actions.push(Action::Search(text));
     }
@@ -393,7 +417,7 @@ fn search_and_filters(app: &mut App, ui: &mut egui::Ui) {
         app.focus_search = false;
         response.request_focus();
     }
-    filter_chips(app, ui);
+    filter_chips(app, ui, palette);
 }
 
 /// A button on the right of the chat list header's first row.
@@ -449,8 +473,13 @@ fn list_header_buttons(app: &App, ctx: &egui::Context) -> Vec<HeaderButton> {
 
 /// Draws `buttons` in a right-to-left layout, with the macOS shortcuts in
 /// their tooltips when `macos`.
-fn header_button_row(app: &mut App, ui: &mut egui::Ui, buttons: &[HeaderButton], macos: bool) {
-    let palette = app.palette;
+fn header_button_row(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    palette: &Palette,
+    buttons: &[HeaderButton],
+    macos: bool,
+) {
     for button in buttons {
         match button {
             HeaderButton::NewChat => {
@@ -596,8 +625,7 @@ pub(crate) fn header_row_id() -> egui::Id {
     egui::Id::unique("chat-list-header-row")
 }
 
-fn macos_header(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
+fn macos_header(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     // The traffic lights sit over the rail and the start of this header.
     let mut drag = ui.max_rect();
     drag.max.y = drag.min.y + 60.0;
@@ -694,7 +722,7 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
                     );
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    header_button_row(app, ui, &buttons, true);
+                    header_button_row(app, ui, palette, &buttons, true);
                 });
             });
             ui.ctx()
@@ -704,7 +732,7 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
             // header beside it, and the rows start under it.
             if app.page != Page::Updates && !every_accounts_unread(app) {
                 ui.add_space(6.0);
-                search_and_filters(app, ui);
+                search_and_filters(app, ui, palette);
             }
         });
 }
@@ -730,7 +758,7 @@ pub(super) const CHIP_FADE: f32 = 16.0;
 
 /// Filter chips under the search field. Search lists every match, so the
 /// chips hide there.
-fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
+fn filter_chips(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     if app.show_starred {
         // The starred panel replaces the chat list, so its filters go with it.
         return;
@@ -738,7 +766,6 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
     if !app.locked_folder_open() && !app.search.trim().is_empty() {
         return;
     }
-    let palette = app.palette;
     let locale = app.locale;
     ui.add_space(8.0);
     let output = widgets::chip_scroll_row(ui, "chat-filters", |ui| {
@@ -756,7 +783,7 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
                 let chip = widgets::unread_chip(
                     ui,
                     app.locale,
-                    &palette,
+                    palette,
                     None,
                     filter.label(app.locale).as_ref(),
                     count,
@@ -821,7 +848,7 @@ fn filter_chips(app: &mut App, ui: &mut egui::Ui) {
             widgets::fade_right(ui, output.inner_rect, CHIP_FADE, palette.panel);
         }
     }
-    labels::chip_row(app, ui, &palette);
+    labels::chip_row(app, ui, palette);
 }
 
 /// Stable id for a starred row, so its menu can be addressed by the demo,
@@ -1216,7 +1243,6 @@ fn starred_row(
 }
 
 fn list(app: &mut App, ui: &mut egui::Ui) {
-    let palette = app.palette;
     // Taken here so a send seen while the list is hidden cannot move it later.
     let to_top = std::mem::take(&mut app.scroll_chats_to_top);
     if app.show_all_unread {
@@ -1244,6 +1270,7 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     // Positions in the account's chats: only the rows on screen are copied,
     // since a row's drawing needs the app mutably.
     let order = app.visible_chat_indices();
+    let palette = slack::palette(app);
     if order.is_empty() {
         let locale = app.locale;
         let (title, body) = if app.show_archived {
@@ -1279,22 +1306,38 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
     }
     // Rows touch: one clickable surface from top to bottom, no gaps or rules.
     ui.spacing_mut().item_spacing.y = 0.0;
-    let row_height = theme::ROW_HEIGHT;
-    let total = order.len();
+    let compact = slack::active(app);
+    let (order, sections) = if compact {
+        let (order, sections) = slack::arrange(app, order);
+        (order, Some(sections))
+    } else {
+        (order, None)
+    };
+    let (salt, row_height) = if compact {
+        ("slack-chat-list", slack::ROW_HEIGHT)
+    } else {
+        ("chat-list", theme::ROW_HEIGHT)
+    };
+    let total = sections.as_ref().map_or(order.len(), slack::Sections::len);
     let mut scroll_area = egui::ScrollArea::vertical()
-        .id_salt("chat-list")
+        .id_salt(salt)
         .auto_shrink([false, false]);
-    let list_id = ui.make_persistent_id(egui::IdSalt::new("chat-list"));
+    let list_id = ui.make_persistent_id(egui::IdSalt::new(salt));
     if let Some(offset) = widgets::take_scroll_offset(ui.ctx(), list_id) {
         scroll_area = scroll_area.vertical_scroll_offset(offset.y);
     }
-    if to_top && near_top(ui, "chat-list", row_height) {
+    if to_top && near_top(ui, salt, row_height) {
         scroll_area = scroll_area.vertical_scroll_offset(0.0);
     }
     let target_row = app.scroll_chat_into_view.as_ref().and_then(|target| {
         order
             .iter()
             .position(|&index| app.chats[index].id == *target)
+            .map(|position| {
+                sections
+                    .as_ref()
+                    .map_or(position, |sections| sections.chat_row(position))
+            })
     });
     // The copies a narrow window's slide draws have widget ids of their own:
     // they show the real list's offset instead of keeping one.
@@ -1339,11 +1382,21 @@ fn list(app: &mut App, ui: &mut egui::Ui) {
                 egui::style::ScrollAnimation::none(),
             );
         }
-        for index in range {
+        for slot in range {
+            let index = match sections.as_ref().map(|sections| sections.slot(slot)) {
+                Some(slack::Slot::Chat(index)) => index,
+                Some(slack::Slot::Heading(section)) => {
+                    slack::heading(ui, &palette, app.locale, section);
+                    continue;
+                }
+                None => slot,
+            };
             let chat = &app.chats[order[index]].clone();
             // Key by chat so an open menu survives list reordering.
             let response = ui
-                .push_id(("chat", &chat.id), |ui| row(app, ui, chat))
+                .push_id(("chat", &chat.id), |ui| {
+                    styled_row(app, ui, chat, &palette, row_height, compact)
+                })
                 .inner;
             // Store the row rect for interaction tests.
             ui.ctx()
@@ -1854,6 +1907,17 @@ fn person_row(
 
 fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
     let palette = app.palette;
+    styled_row(app, ui, chat, &palette, theme::ROW_HEIGHT, false)
+}
+
+fn styled_row(
+    app: &mut App,
+    ui: &mut egui::Ui,
+    chat: &Chat,
+    palette: &Palette,
+    row_height: f32,
+    compact: bool,
+) -> egui::Response {
     let locale = app.locale;
     let title = app.chat_title(chat);
     // While searching, the result reached with the arrows is the selection;
@@ -1866,10 +1930,8 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
         .is_some_and(|selected| *selected == chat.id);
     let now = crate::util::now();
     let muted = chat.muted(now);
-    let (rect, response) = ui.allocate_exact_size(
-        vec2(ui.available_width(), theme::ROW_HEIGHT),
-        Sense::click(),
-    );
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), row_height), Sense::click());
     theme::reveal_focus(&response);
     // The preview area and the whole last message, when the row cuts it short.
     let mut full_preview: Option<(Rect, String, String)> = None;
@@ -1881,7 +1943,9 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             unread_announcement(locale, &title, chat),
         )
     });
-    if ui.is_rect_visible(rect) {
+    if ui.is_rect_visible(rect) && compact {
+        slack::paint_chat(app, ui, palette, rect, chat, selected, response.hovered());
+    } else if ui.is_rect_visible(rect) {
         let picture = app.avatar(&chat.id);
         let community = super::communities::chat_badge(app, chat);
         let RowLine {
@@ -1891,7 +1955,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
             preview_color,
         } = paint_row_head(
             ui,
-            &palette,
+            palette,
             locale,
             rect,
             &RowHead {
@@ -1966,7 +2030,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                     Rect::from_center_size(pos2(x + 8.0, line_y + 8.0), Vec2::splat(16.0));
                 widgets::ticks(
                     ui,
-                    &palette,
+                    palette,
                     tick_rect,
                     super::conversation::display_delivery(
                         last.status,
@@ -3172,12 +3236,21 @@ mod tests {
 
     #[test]
     fn alt_navigation_scrolls_the_destination_chat_into_view() {
-        let root = std::env::temp_dir().join(format!(
-            "zapfast-chat-list-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let (mut app, _events) = App::headless(AppDirs::under(&root), Settings::default());
+        assert_alt_navigation_reveals_chat(crate::settings::SidebarStyle::WhatsApp);
+    }
+
+    #[test]
+    fn slack_alt_navigation_reveals_chat_past_both_headings() {
+        assert_alt_navigation_reveals_chat(crate::settings::SidebarStyle::Slack);
+    }
+
+    fn assert_alt_navigation_reveals_chat(sidebar_style: crate::settings::SidebarStyle) {
+        let root = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            sidebar_style,
+            ..Settings::default()
+        };
+        let (mut app, _events) = App::headless(AppDirs::under(root.path()), settings);
         let mut first = String::new();
         let mut last = String::new();
         for index in 0..24 {
@@ -3186,6 +3259,7 @@ mod tests {
             chat.last_activity = 100 - i64::from(index);
             if index == 0 {
                 first.clone_from(&id);
+                chat.pinned = true;
             }
             last.clone_from(&id);
             app.chats.push(chat);
@@ -3205,24 +3279,28 @@ mod tests {
             }],
             ..Default::default()
         };
-        let mut offset = 0.0;
         let mut output = ctx.run_ui(input, |ui| {
             super::super::keys::handle(&mut app, ui.ctx());
-            let scroll_id = ui.make_persistent_id(egui::IdSalt::new("chat-list"));
             list(&mut app, ui);
-            offset = egui::scroll_area::State::load(ui.ctx(), scroll_id)
-                .expect("chat-list scroll state")
-                .clamped_offset()
-                .y;
         });
         output.textures_delta.clear();
 
         assert!(
-            app.actions.contains(&Action::OpenChat(last)),
+            app.actions.contains(&Action::OpenChat(last.clone())),
             "Alt+Up wraps to the last visible chat"
         );
         assert!(app.scroll_chat_into_view.is_none(), "reveal was consumed");
+        let (offset, target) = ctx.data(|data| {
+            (
+                data.get_temp::<f32>(list_offset_id()).unwrap(),
+                data.get_temp::<Rect>(chat_row_id(&last)).unwrap(),
+            )
+        });
         assert!(offset > 0.0, "the list moved down to reveal the last row");
+        assert!(
+            target.top() >= 0.0 && target.bottom() <= 240.5,
+            "{target:?}"
+        );
     }
 
     /// Moves a drawn list (`id` names where its scroll area's id was kept)
@@ -3442,7 +3520,10 @@ mod tests {
                     events,
                     ..Default::default()
                 },
-                |ui| filter_chips(&mut app, ui),
+                |ui| {
+                    let palette = app.palette;
+                    filter_chips(&mut app, ui, &palette);
+                },
             );
             output.textures_delta.clear();
             output.shapes

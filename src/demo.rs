@@ -2459,6 +2459,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
         match part {
             "history-date" => history_date_sample(app),
             "chat" | "" => {}
+            "slack" => app.settings.sidebar_style = crate::settings::SidebarStyle::Slack,
             "blocked" | "blocked-contacts" | "block-confirm" => {
                 app.blocklist.ids = Some(if part == "block-confirm" {
                     Default::default()
@@ -10552,6 +10553,181 @@ mod tests {
     }
 
     #[test]
+    fn slack_sidebar_draws_compact_sectioned_rows_in_the_default_chat_order() {
+        let mut app = app();
+        let ctx = egui::Context::default();
+        app.locale = crate::i18n::Locale::English;
+        app.attach(&ctx);
+        render(&mut app, &ctx);
+        let standard_ids: Vec<_> = app
+            .visible_chats()
+            .iter()
+            .map(|chat| chat.id.clone())
+            .collect();
+        let row = |id: &str| {
+            ctx.data(|data| data.get_temp::<egui::Rect>(crate::ui::chats::chat_row_id(id)))
+                .expect("the sample row was drawn")
+        };
+        let standard = row(&standard_ids[0]);
+        apply_flags(&mut app, Some("slack"));
+        let labels = accessible_labels(&mut app, &ctx);
+        for heading in ["Pinned", "Channels", "Direct messages"] {
+            assert!(labels.iter().any(|label| label == heading), "{heading}");
+        }
+        assert!(
+            labels
+                .iter()
+                .any(|label| label.starts_with("Rust Berlin, "))
+        );
+        // The keyboard walks the chats as drawn: pinned, then groups and
+        // channels, then direct messages, each in ZapFast's own order.
+        let drawn: Vec<(String, bool, bool)> = crate::ui::chats::visible_in_order(&app)
+            .iter()
+            .map(|chat| {
+                (
+                    chat.id.clone(),
+                    chat.pinned,
+                    chat.kind == crate::model::ChatKind::Direct && !chat.is_channel(),
+                )
+            })
+            .collect();
+        assert_eq!(drawn.len(), standard_ids.len(), "no chat is left out");
+        let section = |&(_, pinned, direct): &(String, bool, bool)| match (pinned, direct) {
+            (true, _) => 0,
+            (false, false) => 1,
+            (false, true) => 2,
+        };
+        assert!(
+            drawn
+                .windows(2)
+                .all(|pair| section(&pair[0]) <= section(&pair[1]))
+        );
+        for which in 0..3 {
+            let mine: Vec<_> = drawn
+                .iter()
+                .filter(|chat| section(chat) == which)
+                .map(|chat| chat.0.clone())
+                .collect();
+            let upstream: Vec<_> = standard_ids
+                .iter()
+                .filter(|id| mine.contains(id))
+                .cloned()
+                .collect();
+            assert_eq!(mine, upstream, "section {which} keeps ZapFast's order");
+        }
+        let compact = row(&drawn[0].0);
+        assert!(compact.height() < standard.height() * 0.6, "{compact:?}");
+        for pair in drawn.windows(2) {
+            let (above, below) = (row(&pair[0].0), row(&pair[1].0));
+            assert!(above.bottom() <= below.top());
+            if section(&pair[0]) != section(&pair[1]) {
+                assert!(
+                    below.top() - above.bottom() >= above.height() - 0.5,
+                    "a heading row between sections"
+                );
+            }
+        }
+        // Only names: inside a Slack row the text is the chat's name or a
+        // short count, never a last-message preview or a time.
+        let (painted_ctx, painted) = painted_texts("slack");
+        let mut checked = 0;
+        for chat in app.visible_chats() {
+            let Some(rect) = painted_ctx
+                .data(|data| data.get_temp::<egui::Rect>(crate::ui::chats::chat_row_id(&chat.id)))
+            else {
+                continue;
+            };
+            let title = app.chat_title(chat);
+            checked += 1;
+            for (text, at) in &painted {
+                if text.is_empty() || !rect.contains(at.center()) {
+                    continue;
+                }
+                let shown = text.trim_end_matches('…');
+                assert!(
+                    title.starts_with(shown) || text.chars().count() <= 3,
+                    "{text:?} painted in the row of {title:?}"
+                );
+            }
+        }
+        assert!(checked > 3, "the Slack rows were drawn");
+    }
+
+    /// Picking Slack in Settings restyles the chat list beside it at once,
+    /// without leaving Settings, and picking WhatsApp restores it.
+    #[test]
+    fn choosing_the_chat_sidebar_in_settings_restyles_the_list_beside_it() {
+        use crate::settings::SidebarStyle;
+        use egui::accesskit::Role;
+
+        let mut app = app();
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        app.attach(&ctx);
+        app.page = Page::Settings;
+        app.locale = crate::i18n::Locale::English;
+        for _ in 0..4 {
+            render(&mut app, &ctx);
+        }
+        let headings = |app: &mut App, ctx: &egui::Context| {
+            accessible_nodes(app, ctx, Vec::new())
+                .iter()
+                .any(|(name, role, _)| name == "Pinned" && *role == Role::Label)
+        };
+        assert!(
+            !headings(&mut app, &ctx),
+            "WhatsApp has no section headings"
+        );
+        for (from, to) in [("WhatsApp", "Slack"), ("Slack", "WhatsApp")] {
+            press_labelled(&mut app, &ctx, from, Role::ComboBox);
+            for _ in 0..4 {
+                render(&mut app, &ctx);
+            }
+            press_labelled(&mut app, &ctx, to, Role::Button);
+            render(&mut app, &ctx);
+            let slack = to == "Slack";
+            assert_eq!(
+                app.settings.sidebar_style,
+                if slack {
+                    SidebarStyle::Slack
+                } else {
+                    SidebarStyle::WhatsApp
+                }
+            );
+            assert_eq!(app.page, Page::Settings, "the choice keeps Settings open");
+            assert_eq!(
+                headings(&mut app, &ctx),
+                slack,
+                "the list beside shows {to}"
+            );
+        }
+    }
+
+    #[test]
+    fn chat_sidebar_setting_is_visible_in_both_modes_and_themes() {
+        use crate::settings::SidebarStyle;
+
+        for sidebar in [SidebarStyle::WhatsApp, SidebarStyle::Slack] {
+            for &theme in ThemeChoice::ALL {
+                let mut app = app();
+                app.page = Page::Settings;
+                app.settings.sidebar_style = sidebar;
+                app.settings.theme = theme;
+                app.locale = crate::i18n::Locale::English;
+                let ctx = egui::Context::default();
+                app.attach(&ctx);
+                let labels = accessible_labels(&mut app, &ctx);
+                for title in ["Appearance", "Chat sidebar"] {
+                    assert!(
+                        labels.iter().any(|label| label == title),
+                        "{title} missing for {sidebar:?} / {theme:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     /// Checks all synthetic demo surfaces fit their tested window sizes and themes.
     fn every_surface_lays_out() {
         let mut app = app();
@@ -10571,6 +10747,8 @@ mod tests {
             "blocked-contacts",
             "block-confirm",
             "chat-menu",
+            "slack",
+            "slack,light",
             "archive-failed",
             "archive-failed,light",
             "chat-header-menu",

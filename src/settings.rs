@@ -65,6 +65,15 @@ impl ThemeChoice {
     }
 }
 
+/// The layout and colours of the main Chats sidebar, independent of the theme.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarStyle {
+    #[default]
+    WhatsApp,
+    Slack,
+}
+
 /// The typeface the interface is drawn with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -422,6 +431,7 @@ pub struct Settings {
     #[serde(default)]
     pub version: u32,
     pub theme: ThemeChoice,
+    pub sidebar_style: SidebarStyle,
     /// Whether a `"system"` theme is really Messages. The file says
     /// `"system"` for Messages, which releases before it read as Follow
     /// system instead of rejecting the whole file; this marks the rest.
@@ -566,6 +576,7 @@ impl Default for Settings {
         Self {
             version: SETTINGS_VERSION,
             theme: ThemeChoice::System,
+            sidebar_style: SidebarStyle::default(),
             messages_theme: false,
             font: FontChoice::System,
             custom_titlebar: false,
@@ -983,6 +994,15 @@ impl AccountRoster {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sidebar_style_defaults_to_whatsapp_for_new_and_older_settings() {
+        assert_eq!(Settings::default().sidebar_style, SidebarStyle::WhatsApp);
+        let (settings, _) = load_from(r#"{"theme":"light","enter_sends":false}"#);
+        assert_eq!(settings.sidebar_style, SidebarStyle::WhatsApp);
+        assert_eq!(settings.theme, ThemeChoice::Light);
+        assert!(!settings.enter_sends);
+    }
 
     #[test]
     fn theme_defaults_to_follow_system_for_new_and_missing_settings() {
