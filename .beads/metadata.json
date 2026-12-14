@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "server",
+  "dolt_database": "evChat",
+  "project_id": "c099148e-8561-4f02-a9c3-e41d8a433d1a"
+}

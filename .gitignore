@@ -14,3 +14,9 @@
 /packaging/flatpak/flatpak-cargo-generator.py
 /.flatpak-builder/
 /build-dir/
+
+# Local tooling: CodeGraph index, agent skill registry, Beads/Dolt runtime.
+.atl/
+.codegraph/
+.dolt/
+.beads-credential-key
